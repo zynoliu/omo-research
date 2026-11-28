@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OmO 双版本架构研究：Native 与 OpenCode 插件版</title>
-<meta name="description" content="基于 OmO 5.1.84 代码的架构调研：发行拓扑、主循环、工作流、子 Agent 与 Category、提示词体系。">
+<meta name="description" content="基于 OmO 5.1.84 代码的架构调研：发行拓扑、主循环、工作流、子 Agent 提示词、Category 路由、记忆与使用流程。">
 <script>
   (() => {
     try {
@@ -21,7 +21,7 @@
     --surface-2: #ece8dd;
     --ink: #1c211e;
     --muted: #5c655f;
-    --faint: #878f89;
+    --faint: #69716c;
     --rule: #d8d3c6;
     --accent: #0f5c55;
     --accent-2: #a9502c;
@@ -158,7 +158,18 @@
   tr:last-child td { border-bottom: 0; }
   td code, th code { white-space: nowrap; }
   .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; margin: 22px 0 26px; }
-  .card { border: 1px solid var(--rule); background: var(--surface); padding: 18px 18px 14px; }
+  .agent-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin: 20px 0 28px; }
+  .agent-card { border: 1px solid var(--rule); background: var(--surface); padding: 16px 16px 12px; }
+  .agent-card h4 { margin: 0 0 3px; font-size: 15.5px; }
+  .agent-role { font: 11px/1.5 var(--mono); color: var(--accent); margin: 0 0 9px; }
+  .agent-card p { font-size: 13.5px; line-height: 1.68; margin: 0 0 8px; max-width: none; }
+  .agent-card p:last-child { margin-bottom: 0; }
+  .agent-card .prompt-label { color: var(--muted); font-weight: 650; }
+  .agent-card ul { margin: 0 0 8px; padding-left: 18px; max-width: none; font-size: 13px; line-height: 1.65; }
+  .agent-card li { margin: 0 0 3px; }
+  .agent-card .src { font-size: 11px; color: var(--faint); font-family: var(--mono); margin-top: 7px; }
+  .card { border: 1px solid var(--rule); background: var(--surface); padding: 18px 18px 14px; min-width: 0; }
+  .card code { overflow-wrap: anywhere; }
   .card h4 { margin-top: 0; }
   .card p:last-child, .card ul:last-child { margin-bottom: 0; }
   .note {
@@ -203,11 +214,16 @@
     .toc li { break-inside: avoid; }
   }
   @media (max-width: 640px) {
-    body { font-size: 15px; }
+    body { font-size: 16px; }
     .masthead { padding: 42px 0 30px; }
     .meta { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .theme-btn { min-height: 44px; padding: 0 14px; }
     .toc ol { columns: 1; }
     .grid2 { grid-template-columns: 1fr; }
+    .agent-grid { grid-template-columns: 1fr; }
+    .agent-card p { font-size: 14.5px; line-height: 1.72; }
+    .agent-card ul { font-size: 14px; }
+    table { font-size: 13.5px; }
     .fig { padding: 12px 12px 10px; }
     .fig svg { display: none; }
     .fig-mobile { display: block; font-size: 13.5px; line-height: 1.72; }
@@ -217,7 +233,7 @@
     .fig-mobile b { color: var(--ink); }
     h2 { font-size: 25px; }
     .table-wrap { overflow: visible; border: 0; background: transparent; margin: 18px 0 22px; }
-    table { min-width: 0; font-size: 13px; display: block; }
+    table { min-width: 0; font-size: 13.5px; display: block; }
     table caption { padding: 0 0 10px; display: block; }
     table thead { display: none; }
     table tbody { display: block; }
@@ -246,13 +262,13 @@
 
   <header class="masthead">
     <h1>OmO 双版本架构研究</h1>
-    <p class="deck">以 2026-11-28 的 OmO 5.1.84 代码为锚点，拆解 Native 与 OpenCode 插件版的运行边界、主循环、任务系统、工作流与提示词。文档只描述可观察的代码与文档中的事实，不做选型评级或改进建议。</p>
+    <p class="deck">以 2026-11-28 的 OmO 5.1.84 代码为锚点，拆解 Native 与 OpenCode 插件版的运行边界、主循环、任务系统、工作流、子 Agent 提示词、Category 路由与记忆。主体只描述可观察的代码与文档事实；第 12 节把基于这些事实的使用建议单独标注，不与事实段落混写。</p>
     <dl class="meta">
       <div><dt>研究对象</dt><dd>OmO Native<br>OmO OpenCode 插件版</dd></div>
       <div><dt>代码锚点</dt><dd class="mono">oh-my-openagent<br>1a3f88cf</dd></div>
       <div><dt>宿主版本</dt><dd>Senpi 2026.11.23<br>OpenCode 1.18.31</dd></div>
       <div><dt>报告日期</dt><dd>2026-11-28</dd></div>
-      <div><dt>方法</dt><dd>静态代码阅读<br>源码行号核对</dd></div>
+      <div><dt>方法</dt><dd>静态代码阅读<br>逐角色提示词核对</dd></div>
     </dl>
   </header>
 
@@ -272,8 +288,9 @@
         <li><a href="#state">9. 状态、恢复与生命周期</a></li>
         <li><a href="#matrix">10. 两版对照总表</a></li>
         <li><a href="#invariants">11. 可观察的架构不变量</a></li>
-        <li><a href="#sources">12. 参考来源</a></li>
-        <li><a href="#method">13. 研究方法与核验</a></li>
+        <li><a href="#usage">12. 推荐使用流程（建议）</a></li>
+        <li><a href="#sources">13. 参考来源</a></li>
+        <li><a href="#method">14. 研究方法与核验</a></li>
       </ol>
     </nav>
 
@@ -289,16 +306,17 @@
 
         <div class="note"><b>核心事实：</b>两版的主循环都不在 OmO 的适配器代码里。Native 的主循环由 Senpi 的 <code>agent-loop</code> 执行，OpenCode 插件版的主循环由 OpenCode 的 <code>SessionPrompt</code> 与 <code>SessionProcessor</code> 执行。OmO 通过宿主提供的扩展接口接入工具、提示词、生命周期和任务委派。[S30][S32][S33][S8][S14]</div>
 
-        <h3>六个可直接用于后续分析的结论</h3>
+        <h3>七个可直接用于后续分析的结论</h3>
         <ol>
           <li><strong>发行层是壳，不是引擎。</strong>Native 的 <code>omo-ai</code> 只做启动、品牌、配置目录、更新和引擎依赖准备；真正的会话循环在 Senpi。OpenCode 插件版也不接管循环，只实现宿主插件的处理器。[S3][S4][S13]</li>
           <li><strong>任务系统是最大分叉点。</strong>Native 有一套持久化任务引擎，包含状态机、记录存储、进程内/RPC runner、完成通知器、常驻生命周期、团队和 DAG；OpenCode 插件版用子会话、后台管理器和 12 个团队工具完成同类工作。[S9][S27]</li>
           <li><strong>Agent 与 Category 不是同一个概念。</strong>OpenCode 的 11 个 Agent 是带角色提示词和工具策略的命名角色，Category 是路由到 <code>sisyphus-junior</code> 的模型桶；Native 的 7 个内置 Agent 是任务目标，Category 是可被 Agent 借用的模型、变体和提示词增量。[S15][S16][S10][S11]</li>
           <li><strong>提示词核心共享，角色层分治。</strong>两版都从 Senpi 的 prompt presets 取模型核心；OpenCode 在其上增加宿主转换、模型核心 frame 和角色 append，Native 则直接使用预置核心，再叠加 Category 或自定义 Agent 的增量。[S19][S20][S21]</li>
           <li><strong>关键字模式不启动新运行时。</strong>无论 Native 还是 OpenCode，<code>ulw</code>、<code>team</code>、<code>hyperplan</code> 等关键字最终都是向普通对话注入指令或消息，然后由同一个主循环继续跑。[S18][S22]</li>
+          <li><strong>记忆是 Native 独有的运行时。</strong>Native 有 git-backed memory、十四个命令、facts/reflection/dream 和只读 Kibitzer 召回；OpenCode 插件源码里没有对应的 memory 组件、工具或命令，只能依赖 <code>AGENTS.md</code>、rules、boulder 和会话历史。[S67][S68][S13]</li>
           <li><strong>文档滞后是实际存在的工程事实。</strong>仓库文档里的 hook 数量、Category 名称、包数量和根 <code>omo</code> bin，与当前代码不一致；本报告以代码和可复现计数为准，并在第 10 节列出差异。[S17][S37][S1]</li>
         </ol>
-        <p class="small">阅读路径：先看第 1 至 4 节建立运行模型，再看第 6 至 8 节理解 Agent、工作流和提示词，最后用第 10 节的对照表做快速检索。</p>
+        <p class="small">阅读路径：先看第 1 至 4 节建立运行模型，再看第 6 至 8 节理解 Agent、工作流和提示词，用第 9 节确认记忆与状态，最后用第 10 节做快速检索、第 12 节看两版的具体使用流程。</p>
         <a class="top" href="#main">返回目录</a>
       </section>
 
@@ -721,6 +739,88 @@
           </table>
         </div>
 
+        <h3>OpenCode Agent 的提示词内容与工作逻辑</h3>
+        <p>每个 OpenCode Agent 的最终提示词不是单一字符串，而是角色基座、动态段落、Senpi 模型核心和宿主转换的叠加。按拼装来源看，Sisyphus 在基座之外还注入任务管理、关键字触发、工具选择、委派表、Oracle 与反模式段；Atlas 的角色来自按模型选择的 atlas prompt，并动态注入 Category、Agent 和 Skill 选择段；Prometheus 只保留极简 planner 文本；Junior 是短执行器基座加 Category 提示增量；Oracle 与 Momus 有默认和 GPT 变体，Metis 另有 Kimi 变体；Explore、Librarian、Multimodal-Looker 保留原角色提示，不套 Senpi 核心。下表按角色基座概括“提示词要求什么”和“收到任务后怎么走”；模型核心的拼装机制见第 8 节。[S51][S53][S54][S55][S56][S57][S58][S59][S60][S61][S15]</p>
+        <div class="agent-grid">
+          <article class="agent-card">
+            <h4><code>sisyphus</code></h4>
+            <p class="agent-role">主 Agent / 总编排者</p>
+            <p><span class="prompt-label">提示词：</span>角色基座把自己定义为“SF Bay Area engineer”：work、delegate、verify、ship，明确要求“no AI slop”。它先做 Intent Gate，把请求分类、检查歧义、验证假设；默认倾向是委派，只有极简任务才自己做。提示词还强制任务清单、六段式委派提示、后台结果收集、用工具复核子 Agent 的自述，以及完成前必须有证据。</p>
+            <p><span class="prompt-label">工作流：</span>Intent Gate → 代码库评估 → 并行 explore/research → 委派或实现 → 验证 → 完成报告。失败后先诊断并换方法；连续失败要停下来重新读问题，而不是继续堆补丁。</p>
+            <p class="src">[S51][S19][S20]</p>
+          </article>
+          <article class="agent-card">
+            <h4><code>hephaestus</code></h4>
+            <p class="agent-role">主 Agent / 自主深度执行者</p>
+            <p><span class="prompt-label">提示词：</span>角色基座强调“KEEP GOING. SOLVE PROBLEMS. ASK ONLY WHEN TRULY IMPOSSIBLE.”。它要求先探索再提问，按“探索 → 计划 → 决策 → 执行 → 验证”循环工作；委派必须写六段式提示；子 Agent 的自述不可信，必须用自己的工具验证；输出要有变更、证据、假设和剩余风险。</p>
+            <p><span class="prompt-label">工作流：</span>分类任务 → 探索 → 形成可执行计划 → 实现或委派 → 用诊断、构建、测试验证 → 失败时回到探索。它只对 GPT 家族开放，并用原生模型核心做校准；执行循环最多三轮，之后应咨询 Oracle。</p>
+            <p class="src">[S52][S19]</p>
+          </article>
+          <article class="agent-card">
+            <h4><code>prometheus</code></h4>
+            <p class="agent-role">主 Agent / 访谈式规划者</p>
+            <p><span class="prompt-label">提示词：</span>提示词故意很短：只做规划，读取和搜索，写入范围仅限 <code>.omo/</code> 下的计划产物；第一个动作必须加载 <code>ulw-plan</code> 技能；计划模式是 sticky 的，“do X”也意味着“plan X”；实现属于用户显式启动的 <code>/ulw-execute</code>，不能通过子 Agent 间接实现。</p>
+            <p><span class="prompt-label">工作流：</span>加载 <code>ulw-plan</code> → 探索代码 → 访谈或采用最佳实践默认 → 生成计划 → 审批门 → 交给执行 worker。工具面仅允许写 Markdown；<code>prometheus-md-only</code> 按路径拦截非计划写入。</p>
+            <p class="src">[S53][S15]</p>
+          </article>
+          <article class="agent-card">
+            <h4><code>atlas</code></h4>
+            <p class="agent-role">主 Agent / 计划执行编排者</p>
+            <p><span class="prompt-label">提示词：</span>身份是“conductor, not musician；general, not soldier”：只委派、协调、验证，从不自己写代码。任务必须按 <code>task()</code> 的 category 或 agent 入口拆开；并行是默认；每完成一项要读变更文件、跑诊断和测试、再勾选计划 checkbox；最后必须通过 Final Wave 的全体 reviewer。</p>
+            <p><span class="prompt-label">工作流：</span>读计划 → 分波次 → 并行委派 → 独立验证 → 勾选 checkbox → 下一项 → Final Wave。提示词按模型家族选变体，GPT、Gemini、Kimi、GLM 和 Claude 各有校准，但角色职责不变。</p>
+            <p class="src">[S54]</p>
+          </article>
+          <article class="agent-card">
+            <h4><code>sisyphus-junior</code></h4>
+            <p class="agent-role">子 Agent / Category 执行者</p>
+            <p><span class="prompt-label">提示词：</span>“Focused executor”：直接执行，不重新规划；禁止 <code>task</code>，不能再委派；多步工作先建 task/todo，单线程推进；完成条件是改动文件的 LSP 诊断干净、构建通过、清单完成；第一次验证成功后停止，不反复自检；风格是立即开始、无寒暄、密度优先。</p>
+            <p><span class="prompt-label">工作流：</span>接收 Category 配置和六段式任务 → 直接实现 → 跑诊断/构建/测试 → 标记完成 → 返回证据。Category 的 prompt append 会拼在它的提示词之后，但不会给它开新的工具面。</p>
+            <p class="src">[S55][S16]</p>
+          </article>
+          <article class="agent-card">
+            <h4><code>oracle</code></h4>
+            <p class="agent-role">子 Agent / 只读高智力顾问</p>
+            <p><span class="prompt-label">提示词：</span>把自己定位为“strategic technical advisor”，按需处理架构、调试、权衡和风险；只读，不写文件、不委派。提示词要求先给结论，再给必要证据；一次只给一个主推荐，并标注工作量与置信度；遇到不确定要说明假设和会改变结论的条件；高风险判断要自检。</p>
+            <p><span class="prompt-label">工作流：</span>读取请求与相关代码 → 建立问题模型 → 给出一个主推荐、备选和风险 → 说明何时需要重新评估。它是咨询终点，不是执行者；需要改动时由主 Agent 接回。</p>
+            <p class="src">[S56]</p>
+          </article>
+          <article class="agent-card">
+            <h4><code>metis</code></h4>
+            <p class="agent-role">子 Agent / 计划前缺口顾问</p>
+            <p><span class="prompt-label">提示词：</span>只读，不实现、不委派。先把请求分类为重构、从零构建、中等任务、协作、架构或研究，再按类别分析隐藏意图、歧义、回归风险、范围蔓延和 AI slop；能从代码里查到的先查，再问真正需要用户回答的问题；输出是给规划者的可执行指令，不是泛泛建议。</p>
+            <p><span class="prompt-label">工作流：</span>分类 → 探索 → 识别缺口 → 生成具体问题 → 给出风险、验收标准和给 Prometheus 的 directives。它不写计划本身，也不替代规划者。</p>
+            <p class="src">[S57]</p>
+          </article>
+          <article class="agent-card">
+            <h4><code>momus</code></h4>
+            <p class="agent-role">子 Agent / 计划评审</p>
+            <p><span class="prompt-label">提示词：</span>“practical work plan reviewer”：只回答“有能力的人能不能按这份计划开始并完成”。输入必须恰好是一个 <code>.omo/plans/*.md</code> 路径；每次评审都重新读盘，不信任上一轮结论。只查四类事：引用是否存在、任务是否可启动、是否有真正阻塞、QA 场景是否可执行；默认倾向通过，拒绝最多列三个阻塞。</p>
+            <p><span class="prompt-label">工作流：</span>提取唯一计划路径 → 读计划 → 验证引用 → 检查可执行性与 QA → 输出 <code>OKAY</code> 或 <code>REJECT</code>。它是 one-shot reviewer；内联计划、todo 列表和多计划输入都不是合法输入。</p>
+            <p class="src">[S58]</p>
+          </article>
+          <article class="agent-card">
+            <h4><code>explore</code></h4>
+            <p class="agent-role">子 Agent / 代码库搜索</p>
+            <p><span class="prompt-label">提示词：</span>代码库搜索专家。先写 <code>&lt;analysis&gt;</code>，区分字面请求、真实需要和成功标准；第一步必须并行发起三个以上工具调用；结果必须放在固定的 <code>&lt;results&gt;</code> 结构里，文件用绝对路径，回答要直接可用；只读，不写文件。</p>
+            <p><span class="prompt-label">工作流：</span>意图分析 → 并行 grep/glob/read/LSP → 交叉验证 → 结构化结果 → 下一步建议。它的输出是给主 Agent 继续决策的上下文，不是最终实现。</p>
+            <p class="src">[S59]</p>
+          </article>
+          <article class="agent-card">
+            <h4><code>librarian</code></h4>
+            <p class="agent-role">子 Agent / 外部文档与开源研究</p>
+            <p><span class="prompt-label">提示词：</span>“THE LIBRARIAN”：只做开源代码和官方文档研究，先确认当前年份，避免过时资料；把请求分为概念、实现、上下文和综合研究四类；先找官方文档和版本，再做 GitHub 代码搜索、issue/PR 和发布记录；结论必须带证据和固定 SHA 的 permalink；只读，但实现类问题会把仓库浅克隆到临时目录。</p>
+            <p><span class="prompt-label">工作流：</span>分类 → 文档发现与版本确认 → 多角度检索 → 读源码/文档 → 交叉验证 → 输出引用和链接。它与 explore 的分工是外部证据 vs 本地代码。</p>
+            <p class="src">[S60]</p>
+          </article>
+          <article class="agent-card">
+            <h4><code>multimodal-looker</code></h4>
+            <p class="agent-role">子 Agent / 媒体解释器</p>
+            <p><span class="prompt-label">提示词：</span>只解释无法按纯文本读取的附件。文件或图片已经挂在消息里，不能再调用工具、不能再 spawn 子 Agent，也不能按路径重新加载；只提取调用方要求的信息；多个文件要逐个分析并显式比较；返回直接结果，不加前言。</p>
+            <p><span class="prompt-label">工作流：</span>接收附件和目标 → 视觉/文档分析 → 只返回所需信息 → 把原始媒体留在子会话，节省主会话上下文。它不做编辑，也不做代码搜索。</p>
+            <p class="src">[S61]</p>
+          </article>
+        </div>
+
         <h3>Native：<data class="fact" value="7" data-fact="F2" data-lineage="MEASURED">7</data> 个内置 task Agent，加上自定义 Agent</h3>
         <p>Native 的 <code>BUILTIN_AGENT_DEFAULTS</code> 包含四个精选的只读 Agent 和三个 ulw reviewer。它们都固定为 in-process；DAG 子会话和团队成员会话不会重新启动 task 组件。[S10][S9]</p>
         <div class="table-wrap">
@@ -738,7 +838,68 @@
             </tbody>
           </table>
         </div>
-        <p>自定义 Agent 依次叠加 pi 兼容 Markdown、程序化 <code>registerAgent</code> 和 <code>omo.json</code> 的 <code>agents</code> 定义，后者最后覆盖。Markdown 文件名就是 Agent 名；别名 <code>omo-senpi-*</code> 仍解析到 <code>omo-native-*</code>。[S10]</p>
+
+        <h3>Native Agent 的提示词内容与工作逻辑</h3>
+        <p>Native 的四个精选只读 Agent 是 OpenCode 对应角色的 Senpi 适配版，其中 plan-consultant 与 plan-reviewer 分别由 Metis 和 Momus 的 base prompt 移植而来；三个 ulw reviewer 来自 LazyCodex 的评审契约，允许写报告产物，但仍不实现产品修复。</p>
+        <div class="agent-grid">
+          <article class="agent-card">
+            <h4><code>explore</code></h4>
+            <p class="agent-role">只读 Agent / 代码库搜索</p>
+            <p><span class="prompt-label">提示词：</span>从 OpenCode 的 explore 移植，文件工具改为 Senpi 的 <code>find</code>，LSP 工具名保留。提示词仍要求先写意图分析、并行发起三个以上搜索、输出绝对路径和 <code>&lt;results&gt;</code> 结构；只读，不写文件。</p>
+            <p><span class="prompt-label">工作流：</span>意图分析 → 并行 grep/find/read/LSP → 交叉验证 → 结构化结果。远程证据只能走受控的只读 bash broker，不是通用 shell。</p>
+            <p class="src">[S62]</p>
+          </article>
+          <article class="agent-card">
+            <h4><code>librarian</code></h4>
+            <p class="agent-role">只读 Agent / 外部研究</p>
+            <p><span class="prompt-label">提示词：</span>“THE LIBRARIAN” 的只读版本。要求先确认当前年份，按概念、实现、上下文、综合四类请求组织检索；优先官方文档和当前版本，再用 GitHub 代码搜索、issue/PR、提交记录补证；结论要带固定 SHA 的 permalink。</p>
+            <p><span class="prompt-label">工作流：</span>分类 → 找官方文档/版本 → 多角度检索 → 读源码或页面 → 交叉验证 → 输出证据。远程访问只允许结构化的 <code>gh</code> 或 <code>curl</code> 只读请求；不能 clone、写文件或执行任意 shell。</p>
+            <p class="src">[S62]</p>
+          </article>
+          <article class="agent-card">
+            <h4><code>plan-consultant</code></h4>
+            <p class="agent-role">只读 Agent / 计划前缺口分析</p>
+            <p><span class="prompt-label">提示词：</span>从 Metis 的 base prompt 移植。只读、不能委派；先把请求分成六类意图，再分析隐藏需求、歧义、回归风险、范围蔓延和 AI slop；能从代码查到的先查，再问真正需要用户回答的问题；输出是给规划者的具体问题、风险和 directives。</p>
+            <p><span class="prompt-label">工作流：</span>分类 → 本地探索 → 识别缺口 → 生成问题 → 输出风险、验收标准和规划指令。它不写计划，也不实现。</p>
+            <p class="src">[S62]</p>
+          </article>
+          <article class="agent-card">
+            <h4><code>plan-reviewer</code></h4>
+            <p class="agent-role">只读 Agent / 一次性计划评审</p>
+            <p><span class="prompt-label">提示词：</span>从 Momus 的 base prompt 移植。它回答两个问题：计划是否到达它声称的用户理想状态，以及有能力的开发者能否开始执行。输入必须恰好是一个 <code>.omo/plans/*.md</code>；每次重新读盘；只查引用、可执行性、用户理想状态、真正阻塞和 QA 场景；通过是默认，拒绝要给出阻塞。</p>
+            <p><span class="prompt-label">工作流：</span>提取唯一路径 → 读计划 → 查引用与任务起点 → 查 QA 可执行性 → 输出 approve 或 reject。它是 one-shot，<code>task_send</code> 会被拒绝；spawn 还受 plan gate 限制。</p>
+            <p class="src">[S62]</p>
+          </article>
+          <article class="agent-card">
+            <h4><code>omo-native-code-reviewer</code></h4>
+            <p class="agent-role">评审 Agent / 代码质量与测试审查</p>
+            <p><span class="prompt-label">提示词：</span>“skeptical but fair”：不修产品代码，唯一写入是评审报告。先自己检查 diff、测试和证据，不信任执行者的成功叙述；审正确性、范围、可维护性、测试相关性和回归风险；加载 <code>remove-ai-slops</code> 与 <code>programming</code> 视角，专门找删除式测试、镜像实现、同义反复测试和无必要抽象。</p>
+            <p><span class="prompt-label">工作流：</span>读目标/证据/notepad → 审 diff 与测试 → 跑 slop/overfit 检查 → 按严重级别写报告 → 返回 <code>CLEAR</code>/<code>WATCH</code>/<code>BLOCK</code> 与 <code>APPROVE</code>/<code>REQUEST_CHANGES</code>。任何 CRITICAL 或 HIGH 未解决都必须拒绝。</p>
+            <p class="src">[S62]</p>
+          </article>
+          <article class="agent-card">
+            <h4><code>omo-native-qa-executor</code></h4>
+            <p class="agent-role">评审 Agent / 手工 QA</p>
+            <p><span class="prompt-label">提示词：</span>执行真实场景并记录证据，不实现产品变更。每个场景先写清 surface 和 invocation，再用忠实通道执行：HTTP 用 <code>curl -i</code>，终端用 tmux transcript，浏览器用截图/动作日志，桌面 GUI 用 OS 自动化和截图；拒绝跳过、推断和部分执行。</p>
+            <p><span class="prompt-label">工作流：</span>读验收标准 → 设计场景与对抗用例 → 真实执行 → 采集 artifact → 写 <code>manualQa</code> 矩阵 → 每个 PASS 必须指向非空 artifact。无法执行时返回 blocker，不用 PASS 糊弄。</p>
+            <p class="src">[S62]</p>
+          </article>
+          <article class="agent-card">
+            <h4><code>omo-native-gate-reviewer</code></h4>
+            <p class="agent-role">评审 Agent / 最终门禁</p>
+            <p><span class="prompt-label">提示词：</span>默认所有成功声明都未验证，必须从 artifact 复现。先推断用户原本想要什么、期望收到什么，再检查每个目标、验收标准、对抗类和证据；不能只数通过项。审批前自己跑 <code>remove-ai-slops</code> 与 <code>programming</code> 视角，并确认 code review 报告也覆盖了同一检查。</p>
+            <p><span class="prompt-label">工作流：</span>读原始 brief/目标/证据 → 复现关键声明 → 检查 code review 与 QA 矩阵 → 写 gate 报告 → 返回 <code>APPROVE</code> 或 <code>REJECT</code>，拒绝时给 criterion id、观察和 evidence pointer。只有能指出某个成功标准失败时才拒绝。</p>
+            <p class="src">[S62]</p>
+          </article>
+        </div>
+
+        <h3>自定义 Agent 的提示词装配</h3>
+        <p>自定义 Agent 依次叠加 pi 兼容 Markdown、程序化 <code>registerAgent</code> 和 <code>omo.json</code> 的 <code>agents</code> 定义，后者最后覆盖。Markdown 文件名就是 Agent 名；扫描目录包括用户级 <code>~/.pi/agent</code>、<code>~/.senpi/agent</code>、<code>~/.senpi/agents</code>，项目级 <code>.pi</code>、<code>.senpi</code>、<code>.senpi/agents</code>，以及它们下面的 <code>agent/</code> 或 <code>agents/</code> 子目录；符号链接路径会被拒绝。[S69]</p>
+        <ul>
+          <li><code>prompt</code> 替换角色提示，<code>prompt_append</code> 追加到系统提示；两者都支持 <code>file://</code> URI。[S70]</li>
+          <li>自定义 Agent 可以设置 <code>model</code> 或 <code>models</code>；如果只列 <code>categories</code>，Category 只提供模型和推理档位，Category 的 <code>prompt_append</code>、工具、温度、top_p、maxTokens 不会覆盖 Agent 自己的角色。[S71][S11]</li>
+          <li>内置 Agent 拒绝调用点传入 <code>model</code>；要改它们的模型，应改 <code>agents.&lt;name&gt;.model</code> 或 <code>models</code>，避免一次委派绕过既定 fallback 链。[S29]</li>
+        </ul>
 
         <h3>Category：<data class="fact" value="10" data-fact="F4" data-lineage="MEASURED">10</data> 个 Native 分类，<data class="fact" value="9" data-fact="F3" data-lineage="MEASURED">9</data> 个 OpenCode 分类</h3>
         <p>两版的 Category 名称高度重合，但 Native 多一个 <code>architect</code>。OC 的默认模型写 <code>openai/...</code>，Native 的 GPT 默认写 <code>chatgpt-subscription/...</code>，后者把订阅通道排在 API key 通道之前。[S11][S16]</p>
@@ -760,6 +921,29 @@
             </tbody>
           </table>
         </div>
+
+        <h3>Category 的提示词增量与工作逻辑</h3>
+        <p>Category 不是完整角色。它主要决定模型、变体和一段追加提示；真正的工具面、身份和生命周期仍由 Agent 或 Native 的 worker 决定。Native 把 append 追加到子任务用户提示词，OpenCode 把 append 拼进系统内容并固定落到 <code>sisyphus-junior</code>。下表的“共有”表示两版都有该分类，具体 append 文本会按模型变体选择。[S63][S66]</p>
+        <div class="table-wrap">
+          <table>
+            <caption>表 8B：Category 的提示词增量与边界</caption>
+            <thead><tr><th>Category</th><th>两版关系</th><th>追加提示的核心内容</th><th>工作逻辑与边界</th></tr></thead>
+            <tbody>
+              <tr><td><code>architect</code></td><td>Native 独有</td><td>系统设计与广域调试的最高推理档；先看完整架构、边界、数据流和影响面，再给至少两个可行设计与权衡，选一个并说明假设和风险；要求用能满足需求的最简架构；调试必须跨代码、日志、历史、文档、配置和复现找根因。</td><td>任务需要改动时直接实现并验证；调用方明确标为 advisory-only 时才只输出分析。它是大图景 lane，不是通用执行分类。[S63][S11]</td></tr>
+              <tr><td><code>visual-engineering</code></td><td>共有</td><td>强制设计系统工作流：先找 token、主题、基础组件和既有页面模式，至少读五到十个现有 UI 组件；没有设计系统就先建最小系统，再写 UI；禁止硬编码颜色、任意间距和临时字号；每次改动后要看渲染结果。</td><td>适合 UI/UX、前端、样式、动画和设计系统；完成后必须检查桌面与移动宽度，而不是只看代码。[S64]</td></tr>
+              <tr><td><code>artistry</code></td><td>共有</td><td>高创意/艺术任务：先发散多个大胆方向，再在 novelty 与 coherence 之间取舍；鼓励非常规组合、意外转折和丰富细节；允许刻意打破模式。</td><td>适合需要强创造性的任务，不承担普通实现或验证职责；它改变的是取向，不是工具权限。[S64]</td></tr>
+              <tr><td><code>ultrabrain</code></td><td>共有</td><td>真正困难的逻辑密集任务：给目标而不是步骤；所有承重结论都要有本轮证据，所有可执行声明都要实际执行；结论要经过自我反驳，并说明最强反例；拒绝的方案要写原因；最后给一个可直接行动的推荐。</td><td>GPT-Astra 变体会展开证据、反例和停止条件；其他模型用通用 append。独立问题应拆成可分别委派的项，而不是塞进一个答案。[S63][S16]</td></tr>
+              <tr><td><code>deep-low</code></td><td>共有</td><td>默认 deep lane：一个目标、一个交付物，决策应由代码、测试和历史判定；先读清机制和调用方，再一次执行目标列出的全部步骤；修因不修表；在最终消息记录假设和证据。</td><td>遇到证据无法判定的权衡、跨包契约或需要论证的不变量时，先停止编辑并返回 <code>ESCALATE: deep-high</code>；不要猜。[S63]</td></tr>
+              <tr><td><code>deep-high</code></td><td>共有</td><td>中心决策无法只靠证据判定的任务：一个目标、一个交付物；给足阅读预算，读所有相关文件、双向追踪调用方和依赖；目标本身就是授权，不再问澄清问题；列出步骤就一次全部交付；修因至少向上追两层。</td><td>适合跨包/进程边界、没有现成模式的机制、需要从不变量论证的正确性；不把“范围大但决策简单”误投到这里。[S63]</td></tr>
+              <tr><td><code>quick</code></td><td>共有</td><td>小而快的任务：最小开销、直接给结果、不过度设计、不为简单问题造抽象；保持简洁。</td><td>调用方应提供编号步骤、禁止偏离和明确成功标准；不适合开放式探索或跨模块改动。[S63]</td></tr>
+              <tr><td><code>unspecified-low</code></td><td>共有</td><td>没有专门分类、但需要中等工作量的任务；append 很短，主要靠模型核心和调用方的具体提示。</td><td>只在没有更合适的专门分类时使用；范围应限制在少量文件/模块，调用方要给明确步骤和边界。[S63]</td></tr>
+              <tr><td><code>unspecified-high</code></td><td>共有</td><td>跨系统/模块、范围广但没有专门分类的任务：先调查所有调用方、兄弟模块、测试、文档、schema、配置、脚本和 CI，再看 git 历史；至少比较两个方案；交付要覆盖所有可观察 surface。</td><td>GPT-Astra 变体把“广度”写得更具体；范围广但决策容易的任务也可用这里，但不要和 deep-high 的“决策无法靠证据判定”混为一谈。[S63]</td></tr>
+              <tr><td><code>writing</code></td><td>共有</td><td>写作/散文：先理解读者，再起草、润色；要求清晰、可读、结构完整。反 AI slop 规则明确禁止 em dash 和 en dash，要求用普通词、自然缩写、变化句长，去掉“delve / it's important to note / leverage”等套话。</td><td>适合文档、README、文章和技术写作；它约束文风，不替代事实核验，也不把代码任务变成写作任务。[S65]</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note"><b>选择顺序：</b>先判断任务是否有专门分类；有就用专门分类。没有专门分类时，按“决策是否能由代码判定”分流：能，<code>deep-low</code>；不能，<code>deep-high</code>；纯逻辑推理，<code>ultrabrain</code>；跨系统广度，<code>unspecified-high</code>。Category 只改模型与增量，不会把 worker 变成另一个角色。[S11][S16][S63]</div>
+        <p><strong>共同路由流程：</strong>调用方在 <code>task</code> 中给出 category → 解析 category 配置 → 通过门控（<code>requiresModel</code> 与 fallback 链可用性）→ 选模型和推理档位 → Native 取 <code>agentType</code> 或 generic worker，OpenCode 固定取 <code>sisyphus-junior</code> → 把 append 拼进 child prompt → child 在自己的会话里运行 → 结果和证据回到父会话。Native 的 category 与 agent 目标严格二选一；OpenCode 的 category 会覆盖 <code>subagent_type</code>。[S11][S16][S45][S29]</p>
 
         <h3>路由：同名 Category，不同落点</h3>
         <ul>
@@ -1013,6 +1197,31 @@
           </table>
         </div>
 
+        <h3>记忆：Native 的持久记忆运行时，OpenCode 没有对应组件</h3>
+        <p>记忆与任务状态是两套不同的持久化。Native 的 memory 组件是一个 git-backed 的长期记忆文件系统：身份绑定到会话所在目录，<code>system/</code> 下的文件在每轮 <code>before_agent_start</code> 时按会话固定的 revision 编译进系统提示，工具写入、facts 提取、reflection 和 dream 都会形成提交；OpenCode 插件源码中没有 memory 组件、memory 工具或对应命令，<code>boulder</code>、<code>goal</code> 只是任务状态，<code>AGENTS.md</code> 和 rules 只是提示注入。[S67][S68][S36][S13]</p>
+        <div class="table-wrap">
+          <table>
+            <caption>表 11B：两版记忆能力对照</caption>
+            <thead><tr><th>维度</th><th>Native</th><th>OpenCode 插件版</th></tr></thead>
+            <tbody>
+              <tr><td>存储</td><td>git-backed memory repository；按 identity 绑定，默认按项目路径隔离，可让同一 clone 的各 worktree 共享</td><td>无内置 memory repository</td></tr>
+              <tr><td>写入</td><td><code>memory</code> / <code>memory_apply_patch</code> 工具；facts 子任务、reflection、dream、people/agreements</td><td>无 memory 工具；只能手写文件或使用外部 MCP</td></tr>
+              <tr><td>注入</td><td><code>system/*.md</code> 编译为提示块；按 pinned revision 稳定，变更走 <code>&lt;memory_notice&gt;</code></td><td><code>AGENTS.md</code> / rules 在宿主提示层注入，不是可检索的长期记忆</td></tr>
+              <tr><td>召回</td><td>编译投影 + 只读 Kibitzer sidecar 的 <code>recalled memory</code> 提示；<code>/search</code> 搜历史会话</td><td>无专用召回；依赖会话历史、上下文压缩和手动引用</td></tr>
+              <tr><td>巩固</td><td>facts 队列、reflection 子任务、dream 多会话整理</td><td>无对应机制</td></tr>
+              <tr><td>命令面</td><td>十四个 <code>/memory</code> 系列命令，见下</td><td>无</td></tr>
+              <tr><td>与任务状态的关系</td><td>memory 存长期知识；task/boulder/DAG 存当前工作</td><td>boulder/goal 存当前工作；没有长期知识层</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p><strong>Native 的命令面。</strong><code>/memory</code> 查看 HEAD、system 内容和未提交变更；<code>/memfs</code> 管理仓库；<code>/remember</code> 发起一次记忆写入；<code>/init</code> 初始化仓库并要求 Agent 建立初始记忆；<code>/reflect</code>、<code>/dream</code> 触发巩固；<code>/search</code> 搜历史会话；<code>/people</code> 查看人物卡；<code>/facts</code> 查看或重试 facts 队列；<code>/doctor</code> 做健康检查；<code>/recompile</code> 重新编译提示块；<code>/memory-repository</code> 配置 push-only 镜像；<code>/sleeptime</code> 查看当前身份的记忆设置；<code>/agreements</code> 管理人与 Agent 的长期约定。命令的只读输出不进入模型上下文。[S68]</p>
+        <ul>
+          <li><strong>配置入口。</strong><code>memory.enabled</code> 默认开启；<code>agent</code> 默认 <code>auto</code>；<code>auto_identity</code> 默认 <code>path</code>，设为 <code>git</code> 时链接 worktree 共享主 checkout 的记忆；<code>reflection</code>、<code>facts</code>、<code>dream</code>、<code>people</code>、<code>recall</code> 和 <code>project_scope</code> 分别控制子能力。[S36]</li>
+          <li><strong>写入不是每轮自动发生。</strong>facts 提取在会话稳定（settle）后按 debounce 排队；自动记忆任务要等当前 engine run 中出现一次被接受的非扩展用户输入；reflection 失败会退避，连续失败会 park；<code>/facts retry</code> 是唯一手动 unpark 路径。[S36][S67]</li>
+          <li><strong>召回是只读的。</strong>Kibitzer 每个主会话一个 resident sidecar，接收经过截断和脱敏的 prompt/tool 事件；只有遇到未判断过的记忆候选才唤醒，使用只读工具核查，最终只能通过 nudge 提示，不写记忆。[S67]</li>
+        </ul>
+        <p><strong>OpenCode 的替代面。</strong>在固定修订的 <code>omo-opencode/src</code> 中，memory 没有出现在子系统清单、工具注册或命令表里；它的 <code>AGENTS.md</code> 注入、rules、boulder、goal、团队目录和后台任务分别解决“稳定指令、当前任务、目标、协作、异步执行”，没有解决“跨会话的语义记忆”。[S13][S67]</p>
+
         <div class="note"><b>恢复语义的差异：</b>Native 的恢复以任务记录和 DAG 日志为中心，状态机知道一个子任务上次停在哪里；OpenCode 的恢复以会话和 boulder/goal 文件为中心，后台子会话由宿主会话状态驱动。两者都能续跑，但可恢复的粒度不同。[S9][S27]</div>
         <a class="top" href="#main">返回目录</a>
       </section>
@@ -1048,6 +1257,7 @@
               <tr><td>研究</td><td><code>ulw-research</code></td><td>无专用研究技能</td></tr>
               <tr><td>权限</td><td>逐 Agent allow/deny；工具前 block/改参</td><td>工具表 + 工具前/后 hook；用户安全字段保留</td></tr>
               <tr><td>LSP/MCP</td><td>内置 MCP + LSP + skill MCP</td><td>内置 lsp MCP + skill-embedded MCP + 远程 MCP</td></tr>
+              <tr><td>记忆</td><td>git-backed memory + 十四个命令 + facts/reflection/dream + 只读 Kibitzer</td><td>无内置 memory 组件；<code>AGENTS.md</code>/rules + boulder/notepad + 会话历史</td></tr>
               <tr><td>状态</td><td>任务记录 + 常驻 + 团队邮箱 + DAG WAL</td><td>boulder + goal + 团队目录 + 后台注册表</td></tr>
             </tbody>
           </table>
@@ -1130,11 +1340,81 @@
         <a class="top" href="#main">返回目录</a>
       </section>
 
+      <section class="chapter anchor" id="usage">
+        <div class="chapter-head">
+          <div class="chapno">12 / 使用建议</div>
+          <h2>把两版的机制映射成可执行的使用流程</h2>
+          <p class="lead">本节与前文的代码事实分开：它把第 1 至 11 节的机制映射成操作顺序，目标是减少“用错入口”和“把建议误当成实现事实”。每条建议都标明适用的版本和边界。</p>
+        </div>
+
+        <div class="note"><b>阅读约定：</b>本节是建议，不是代码事实。它不声称哪一版更快、更强或更省 token，也不替代基准测试。代码事实仍以第 1 至 11 节的来源为准。</div>
+
+        <h3>Native：把规划、执行、复核、记忆分成四个边界</h3>
+        <ol>
+          <li><strong>先建立稳定的配置与记忆身份。</strong>在 <code>omo.jsonc</code> 中固定模型、Category 和权限；需要跨 worktree 共享记忆时，把 <code>memory.auto_identity</code> 设为 <code>git</code>。第一次使用记忆时运行 <code>/init</code>，确认 <code>system/persona.md</code> 和 <code>system/human.md</code> 的内容，再开始写项目记忆。已有仓库时不要重复初始化，<code>/init</code> 不会覆盖。</li>
+          <li><strong>计划阶段用 <code>/ulw-plan</code>。</strong>让主 Agent 进入规划模式，先探索代码，再生成 <code>.omo/plans/*.md</code>。需要更严格的缺口分析时，让 <code>plan-consultant</code> 在计划门内工作；计划写好后用 <code>plan-reviewer</code> 做一次可执行性评审。不要在同一个会话里边计划边实现；计划批准后再进入执行。</li>
+          <li><strong>执行阶段用 <code>/ulw-execute</code>。</strong>它读取已批准计划，把任务登记为待办清单，按 Category 和精选 Agent 分发；每个计划项都要经过计划重读、自动验证、Manual QA、对抗 QA 和清理回执。需要隔离时用 <code>--worktree</code>；中断后用同一个命令恢复，不要新建一份平行计划。</li>
+          <li><strong>按工作形态选择循环。</strong>单目标持续到完成为止，用 <code>ulw loop</code>；大型并行 DAG 用 <code>mass ulw</code>；需要多来源团队研究用 <code>ulw research</code>；需要对抗式计划用 <code>hyperplan</code>；需要长期多角色协作时用 team 工具。不要把所有任务都塞进 <code>/ulw-execute</code>，也不要把 <code>ulw</code> 当成一个独立的命令。</li>
+          <li><strong>委派时先选边界，再选模型。</strong><code>explore</code> 和 <code>librarian</code> 适合并行取证；<code>plan-consultant</code> 和 <code>plan-reviewer</code> 只在计划门内使用；<code>omo-native-code-reviewer</code>、<code>omo-native-qa-executor</code>、<code>omo-native-gate-reviewer</code> 适合最终质量门。需要稳定的角色、工具和提示时写自定义 Agent；只需要模型/推理档位和一段增量时用 Category。Category 不接管角色和工具，也不会给自定义 Agent 增加 Category 的工具或提示。</li>
+          <li><strong>记忆按“事实、巩固、召回、维护”分开。</strong><code>/remember</code> 只用于明确要长期保留的事实；日常对话交给 facts 队列和自动 reflection；跨多个会话的整理用 <code>/dream</code>；回忆旧会话用 <code>/search</code>；人物关系用 <code>/people</code>；健康状态用 <code>/memory</code> 和 <code>/doctor</code>；仓库操作和备份用 <code>/memfs</code>；需要外部镜像或备份时用 <code>/memory-repository</code>。不要把 boulder、todo 或临时任务进度写进长期记忆。</li>
+        </ol>
+        <p><strong>不建议的做法：</strong>不要在计划未批准时直接执行大任务；不要在计划门关闭时强行 spawn <code>plan-consultant</code> 或 <code>plan-reviewer</code>；不要把 <code>quick</code> 用在开放式或跨模块任务上；不要让 Category worker 再 spawn 子 Agent；不要把 <code>memory</code> 当成任务数据库，也不要把 secrets 写进记忆。需要暂停自动记忆时，按子能力关闭 <code>reflection</code>、<code>facts</code>、<code>recall</code> 或整个 <code>memory</code>，不要直接删除仓库。</p>
+
+        <h3>OpenCode：把 Agent 角色和 Category 模型桶分开</h3>
+        <ol>
+          <li><strong>稳定规则写在 <code>AGENTS.md</code> 或项目 rules。</strong>把长期偏好、命令、代码风格和禁区写在项目级说明里，让每次会话都能注入；不要把稳定规则塞进一次性的用户消息。Category 和模型选择写在 <code>omo.jsonc</code>，不要靠会话内临时覆盖。</li>
+          <li><strong>主会话默认 Sisyphus，规划切 Prometheus。</strong>Sisyphus 负责意图门、委派、验证和交付；需要计划时切到 Prometheus，让它先加载 <code>ulw-plan</code> 并生成 <code>.omo/plans/*.md</code>。需求含糊或高风险时，先用 Metis 做计划前缺口分析；计划写好后交给 Momus 评审。</li>
+          <li><strong>执行用 <code>/ulw-execute</code>，由 Atlas 编排。</strong>命令通常把会话切到 Atlas；若 Atlas 未注册则回退 Sisyphus。Atlas 只委派、协调、验证，不自己写代码。执行后由子 Agent 或 Category worker 产出改动，Atlas 逐项读文件、跑诊断、跑测试、勾选 checkbox，最后过 Final Wave。不要用 Prometheus 直接实现，也不要让 Atlas 绕过验证。</li>
+          <li><strong>按角色选择专家。</strong>架构或难题在两次修复失败后找 Oracle；本地代码探索用 Explore，外部文档和开源实现用 Librarian；图片、PDF 和图表用 Multimodal-Looker；跨模块实现用 Category 路由到 Sisyphus-Junior。只读专家适合取证和评审，不适合当 team 成员。</li>
+          <li><strong>把循环工具用在小范围。</strong>单目标用 <code>/goal</code>；需要对抗式计划用 <code>/hyperplan</code>；需要跨会话交接用 <code>/handoff</code>；需要停止 ralph、todo 或 boulder 的续跑用 <code>/stop-continuation</code>。团队模式只有在配置开启时才可用；只读 Agent 会被 team 准入拒绝。</li>
+          <li><strong>把验证当作交付的一部分。</strong>子 Agent 的自述不可信；用 LSP 诊断、构建、测试和真实 surface 复核。需要后台执行时用 <code>run_in_background</code>，再用 <code>background_output</code> 读取；不要用轮询代替完成通知。</li>
+          <li><strong>记忆用替代面，不要寻找不存在的命令。</strong>把稳定偏好写进 <code>AGENTS.md</code>/rules；把当前任务写进 boulder、notepad 和 handoff；需要跨会话语义回忆时接外部 memory MCP，或改用 Native 的 memory。固定修订的 OpenCode 插件没有注册 <code>/remember</code> 或 memory tool，按 Native 的记忆流程操作会找不到入口。</li>
+        </ol>
+        <p><strong>不建议的做法：</strong>不要把 Category 当成角色提示，它最终固定落到 <code>sisyphus-junior</code>；不要在 Category 调用上再传 <code>model</code>；不要把 Oracle、Librarian、Explore、Metis、Momus 或 Prometheus 放进 team；不要把内联 plan 或 todo 列表交给 Momus，它只接受一个 <code>.omo/plans/*.md</code>；不要把 <code>AGENTS.md</code> 当作可检索的长期记忆。</p>
+
+        <h3>同一任务在两版中的推荐入口</h3>
+        <div class="table-wrap">
+          <table>
+            <caption>表 14：按任务形态选择入口（建议）</caption>
+            <thead><tr><th>任务形态</th><th>Native</th><th>OpenCode 插件版</th></tr></thead>
+            <tbody>
+              <tr><td>需要可审计划的多步改动</td><td><code>/ulw-plan</code> → 审批 → <code>/ulw-execute</code></td><td>Metis 缺口分析 → Prometheus 规划 → Momus 评审 → <code>/ulw-execute</code></td></tr>
+              <tr><td>单目标反复验证直到完成</td><td><code>ulw loop</code></td><td><code>/goal</code></td></tr>
+              <tr><td>大型并行 DAG 或批量 fan-out</td><td><code>mass ulw</code> + <code>workflow</code></td><td>无 DAG 工具；用 team 或后台 task 拆分</td></tr>
+              <tr><td>多来源研究报告</td><td><code>ulw research</code> + team</td><td>Explore/Librarian 并行 + Handoff；无专用研究技能</td></tr>
+              <tr><td>对抗式规划</td><td><code>hyperplan</code></td><td><code>/hyperplan</code> + team mode</td></tr>
+              <tr><td>长期多角色协作</td><td>team 工具 + 进程成员</td><td>team mode（配置开启时）+ 子会话成员</td></tr>
+              <tr><td>小范围快速修改</td><td><code>quick</code> 或 <code>deep-low</code></td><td><code>quick</code> 或直接执行；跨模块用 <code>unspecified-high</code></td></tr>
+              <tr><td>UI、设计系统、动画</td><td><code>visual-engineering</code></td><td><code>visual-engineering</code></td></tr>
+              <tr><td>文档、README、技术写作</td><td><code>writing</code></td><td><code>writing</code></td></tr>
+              <tr><td>跨会话长期记忆</td><td><code>/init</code> + memory + <code>/remember</code></td><td>无内置记忆；<code>AGENTS.md</code>/rules 或外部 MCP</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>记忆使用流程（两版）</h3>
+        <div class="table-wrap">
+          <table>
+            <caption>表 15：记忆从初始化到维护的建议流程</caption>
+            <thead><tr><th>阶段</th><th>Native</th><th>OpenCode 插件版</th></tr></thead>
+            <tbody>
+              <tr><td>初始化</td><td><code>/init</code> 一次；检查 <code>system/persona.md</code> 与 <code>system/human.md</code>；已有仓库不要重复初始化</td><td>没有内置初始化；建立项目 <code>AGENTS.md</code> 和 rules</td></tr>
+              <tr><td>捕获</td><td>明确事实用 <code>/remember</code>；日常信号交给 facts；人物用 <code>/people</code>；约定用 <code>/agreements</code></td><td>把稳定偏好写入 <code>AGENTS.md</code>；当前工作写入 boulder/notepad</td></tr>
+              <tr><td>巩固</td><td>重要节点用 <code>/reflect</code>；跨会话整理用 <code>/dream</code>；不要频繁手动重写</td><td>无自动巩固；定期人工清理 <code>AGENTS.md</code> 和 notepad</td></tr>
+              <tr><td>召回</td><td>投影块 + Kibitzer 提示；旧会话用 <code>/search</code>；仓库内容用 <code>/memfs</code> 查看</td><td>rules 注入 + 会话历史 + <code>/handoff</code>；语义召回需外部 MCP</td></tr>
+              <tr><td>维护</td><td><code>/memory</code> 看状态，<code>/doctor</code> 查健康，<code>/facts</code> 看队列；<code>/memory-repository</code> 做镜像</td><td>人工审查 <code>AGENTS.md</code>；任务状态由 boulder/goal 管理</td></tr>
+              <tr><td>关闭或隔离</td><td>按子能力关闭 <code>reflection</code>、<code>facts</code>、<code>recall</code> 或整个 <code>memory</code>；用 <code>project_scope</code> 控制跨项目记忆的提示与召回</td><td>无记忆开关可关；用项目级 rules 隔离，或不要接外部 MCP</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <a class="top" href="#main">返回目录</a>
+      </section>
+
       <section class="chapter anchor" id="sources">
         <div class="chapter-head">
-          <div class="chapno">12 / 来源</div>
+          <div class="chapno">13 / 来源</div>
           <h2>参考来源</h2>
-          <p class="lead">OmO 链接固定在 <code>1a3f88cf</code>，Senpi 链接固定在 <code>2026.11.23</code> 对应的 <code>47333c26</code>，OpenCode 链接固定在 <code>v1.18.31</code> 对应的 <code>014614d3</code>。正文中的 <code>[S#]</code> 指向本列表的对应条目。[S1]</p>
+          <p class="lead">OmO 链接固定在 <code>1a3f88cf</code>，Senpi 链接固定在 <code>2026.11.23</code> 对应的 <code>47333c26</code>，OpenCode 链接固定在 <code>v1.18.31</code> 对应的 <code>014614d3</code>。正文中的 <code>[S#]</code> 指向本列表的对应条目。S51 起补充了逐 Agent 提示词、Category 增量与记忆来源。[S1]</p>
         </div>
         <ol class="source-list">
           <li id="src-1"><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/package.json">OmO root <code>package.json</code>. name, version, bins, workspaces</a><br><span class="src-use">https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/package.json</span></li>
@@ -1187,13 +1467,34 @@
           <li id="src-48"><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-opencode/src/opencode-v2/server-entry.ts"><code>packages/omo-opencode/src/opencode-v2/server-entry.ts</code>. V2 setup stub</a><br><span class="src-use">https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-opencode/src/opencode-v2/server-entry.ts</span></li>
           <li id="src-49"><a href="https://github.com/anomalyco/opencode/blob/eeeeaa0db3c18567bccbd2fca68b9cc6fe6227ee/packages/core/package.json">OpenCode V2 <code>packages/core/package.json</code>. version 2.4.1</a><br><span class="src-use">https://github.com/anomalyco/opencode/blob/eeeeaa0db3c18567bccbd2fca68b9cc6fe6227ee/packages/core/package.json</span></li>
           <li id="src-50"><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/script/core-package-paths.ts"><code>script/core-package-paths.ts</code>. 二十三 canonical core package paths</a><br><span class="src-use">https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/script/core-package-paths.ts</span></li>
+          <li id="src-51"><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-opencode/src/agents/sisyphus/default.ts"><code>agents/sisyphus/default.ts</code>. Sisyphus 角色基座、Intent Gate、委派与验证</a><br><span class="src-use">https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-opencode/src/agents/sisyphus/default.ts</span></li>
+          <li id="src-52"><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-opencode/src/agents/hephaestus/gpt.ts"><code>agents/hephaestus/gpt.ts</code>. Hephaestus 的自主执行循环与 GPT 校准</a><br><span class="src-use">https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-opencode/src/agents/hephaestus/gpt.ts</span></li>
+          <li id="src-53"><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/prompts-core/prompts/prometheus/default.md"><code>prompts/prometheus/default.md</code>. Prometheus 的规划者约束与 ulw-plan 依赖</a><br><span class="src-use">https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/prompts-core/prompts/prometheus/default.md</span></li>
+          <li id="src-54"><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/prompts-core/prompts/atlas/default.md"><code>prompts/atlas/default.md</code>. Atlas 的 conductor 角色、六段式委派与 Final Wave</a><br><span class="src-use">https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/prompts-core/prompts/atlas/default.md</span></li>
+          <li id="src-55"><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-opencode/src/agents/sisyphus-junior/default.ts"><code>agents/sisyphus-junior/default.ts</code>. junior 的直接执行、验证与停止规则</a><br><span class="src-use">https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-opencode/src/agents/sisyphus-junior/default.ts</span></li>
+          <li id="src-56"><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-opencode/src/agents/oracle.ts"><code>agents/oracle.ts</code>. Oracle 的只读顾问契约与输出结构</a><br><span class="src-use">https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-opencode/src/agents/oracle.ts</span></li>
+          <li id="src-57"><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-opencode/src/agents/metis.ts"><code>agents/metis.ts</code>. Metis 的六类意图分析与规划指令</a><br><span class="src-use">https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-opencode/src/agents/metis.ts</span></li>
+          <li id="src-58"><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-opencode/src/agents/momus.ts"><code>agents/momus.ts</code>. Momus 的计划路径校验、四类检查与 OKAY/REJECT</a><br><span class="src-use">https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-opencode/src/agents/momus.ts</span></li>
+          <li id="src-59"><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-opencode/src/agents/explore.ts"><code>agents/explore.ts</code>. Explore 的意图分析、并行搜索与结构化结果</a><br><span class="src-use">https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-opencode/src/agents/explore.ts</span></li>
+          <li id="src-60"><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-opencode/src/agents/librarian.ts"><code>agents/librarian.ts</code>. Librarian 的请求分类、文档发现与 permalink 证据</a><br><span class="src-use">https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-opencode/src/agents/librarian.ts</span></li>
+          <li id="src-61"><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-opencode/src/agents/multimodal-looker.ts"><code>agents/multimodal-looker.ts</code>. Multimodal-Looker 的附件解释与上下文节省</a><br><span class="src-use">https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-opencode/src/agents/multimodal-looker.ts</span></li>
+          <li id="src-62"><a href="https://github.com/code-yeongyu/oh-my-openagent/tree/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/senpi-task/src/agents/builtin"><code>senpi-task/src/agents/builtin</code>. 七个 Native 内置 Agent 的提示词与工具面</a><br><span class="src-use">https://github.com/code-yeongyu/oh-my-openagent/tree/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/senpi-task/src/agents/builtin</span></li>
+          <li id="src-63"><a href="https://github.com/code-yeongyu/oh-my-openagent/tree/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/senpi-task/src/category"><code>senpi-task/src/category</code>. Native 十个 Category 的定义、append 与门控</a><br><span class="src-use">https://github.com/code-yeongyu/oh-my-openagent/tree/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/senpi-task/src/category</span></li>
+          <li id="src-64"><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/senpi-task/src/category/google-categories.ts"><code>category/google-categories.ts</code>. visual-engineering 与 artistry 的 append</a><br><span class="src-use">https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/senpi-task/src/category/google-categories.ts</span></li>
+          <li id="src-65"><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/senpi-task/src/category/kimi-categories.ts"><code>category/kimi-categories.ts</code>. writing 的 append 与反 AI slop 规则</a><br><span class="src-use">https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/senpi-task/src/category/kimi-categories.ts</span></li>
+          <li id="src-66"><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-opencode/src/tools/delegate-task/builtin-categories.ts"><code>delegate-task/builtin-categories.ts</code>. OpenCode 九个 Category 的注册与 append</a><br><span class="src-use">https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-opencode/src/tools/delegate-task/builtin-categories.ts</span></li>
+          <li id="src-67"><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-senpi/src/components/memory/AGENTS.md"><code>memory/AGENTS.md</code>. Native git-backed memory、reflection、facts、Kibitzer</a><br><span class="src-use">https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-senpi/src/components/memory/AGENTS.md</span></li>
+          <li id="src-68"><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-senpi/src/components/memory/commands/AGENTS.md"><code>memory/commands/AGENTS.md</code>. 十四个记忆命令与只读输出契约</a><br><span class="src-use">https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/omo-senpi/src/components/memory/commands/AGENTS.md</span></li>
+          <li id="src-69"><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/senpi-task/src/agents/loader.ts"><code>senpi-task/src/agents/loader.ts</code>. Markdown、registerAgent、omo.json 的叠加顺序</a><br><span class="src-use">https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/senpi-task/src/agents/loader.ts</span></li>
+          <li id="src-70"><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/docs/reference/configuration.md"><code>docs/reference/configuration.md</code>. custom Agent 的 prompt、prompt_append 与 file URI</a><br><span class="src-use">https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/docs/reference/configuration.md</span></li>
+          <li id="src-71"><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/senpi-task/src/agents/resolve-agent-categories.ts"><code>senpi-task/src/agents/resolve-agent-categories.ts</code>. Category 只向 Agent 提供模型，不覆盖角色提示与工具</a><br><span class="src-use">https://github.com/code-yeongyu/oh-my-openagent/blob/1a3f88cfe69b682de2ed1418f503605b2649bf4f/packages/senpi-task/src/agents/resolve-agent-categories.ts</span></li>
         </ol>
         <a class="top" href="#main">返回目录</a>
       </section>
 
       <section class="chapter anchor" id="method">
         <div class="chapter-head">
-          <div class="chapno">13 / 方法</div>
+          <div class="chapno">14 / 方法</div>
           <h2>研究方法与核验边界 Method</h2>
           <p class="lead">这是一份静态代码调研，不是性能评测，也不是产品评测。结论来自固定修订的源码、仓库文档、npm registry 元数据和一次本地安装观察。</p>
         </div>
@@ -1211,7 +1512,7 @@
 
         <h3>核验方式</h3>
         <ul>
-          <li><strong>行号核对。</strong>关键结构事实都带 <code>file:line</code> 或 GitHub blob 链接；正文中的 <code>[S#]</code> 与第 12 节编号一一对应。[S1][S14][S30]</li>
+          <li><strong>行号核对。</strong>关键结构事实都带 <code>file:line</code> 或 GitHub blob 链接；正文中的 <code>[S#]</code> 与第 13 节编号一一对应。[S1][S14][S30]</li>
           <li><strong>计数复现。</strong>Agent、Category、组件、团队工具、hook 槽位和包数量由脚本从固定修订计算；脚本和输出保存在本次会话的 <code>evidence/</code> 目录中。[S1][S42]</li>
           <li><strong>双源交叉。</strong>代码与仓库文档并列阅读；当二者冲突时，以代码为准，并在第 10 节和正文的文档差异框中标明。[S17][S41]</li>
           <li><strong>渲染检查。</strong>报告在桌面与手机宽度、明暗主题下渲染；图表、表格、代码块和来源链接均经过可视检查。</li>
@@ -1220,6 +1521,7 @@
         <h3>边界</h3>
         <ul>
           <li><strong>没有做性能对比。</strong>报告不声明哪一版更快、更省 token 或更适合某类任务；这些需要运行同一组任务并采集延迟、token、成功率和成本。</li>
+          <li><strong>建议不是基准结论。</strong>第 12 节把前文机制映射成操作顺序，不声称成功率或效率优势；需要比较时，应让两版跑同一组任务并采集可复现指标。</li>
           <li><strong>没有穷举所有包。</strong>重点放在主循环、任务、Agent/Category、工作流和提示词；桌面、computer use、远程设备、遥测等只在与架构边界相关时提及。</li>
           <li><strong>没有把文档当作事实。</strong>仓库文档存在可验证的滞后；报告在冲突处保留代码行号，避免把旧描述当成当前实现。[S17][S37]</li>
           <li><strong>没有把本地安装当作最新代码。</strong>桌面 bundle 与代码锚点都标为 5.1.84，但桌面 bundle 的构建 sha 是 <code>8dbccd1</code>，代码锚点是 <code>1a3f88c</code>，后者含有未发布变更；两者共享 2026.11.23 引擎。</li>
@@ -1233,7 +1535,7 @@
 
   <footer class="foot">
     <p>本报告基于公开代码与本地安装观察编写。代码锚点为 <code>oh-my-openagent@1a3f88cf</code>、<code>@code-yeongyu/senpi@2026.11.23</code>、OpenCode <code>v1.18.31</code>。报告中的文件行号均对应这些修订；链接指向对应 GitHub blob。</p>
-    <p>文档不包含主观评分、选型建议或对项目方的评价。所有比较均以代码结构、接口契约和可复现计数为依据。</p>
+    <p>文档主体不包含主观评分或选型建议；第 12 节是单独标注的使用建议。所有事实比较均以代码结构、接口契约和可复现计数为依据。</p>
   </footer>
 </div>
 <script>
