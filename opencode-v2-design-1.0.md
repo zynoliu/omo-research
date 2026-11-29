@@ -18,7 +18,10 @@
 - **入口**：一个 main primary。plan 是 main 的模式，不是第二个 primary，也不是 subagent。
 - **计划访谈**：main 加载 `ulw-plan` 风格 skill 做访谈；planner 是可选的分析 subagent，不做访谈。
 - **执行**：2A，main 的 execute 模式加 `ulw-execute` 风格 skill、boulder、`experimental.idle` 续跑。默认不建 todo-runner agent。
-- **先做 Phase 0**：一次性 feasibility spike，验证宿主机制，不承诺代码沿用。
+
+建议的第一步：
+
+- **Phase 0 feasibility spike**：一次性 demo，验证宿主机制，不承诺代码沿用。是否先做由评审确认。
 
 ## 1. 目标与非目标
 
@@ -730,7 +733,7 @@ PASS 必须至少有一个非空 artifact；没有 artifact 的 PASS 不接受�
 | 计划访谈 | main 加 skill | 已定 |
 | 执行 | 2A，main execute 模式 | 已定 |
 | todo-runner | 不建 agent | 已定 |
-| Phase 0 | 做 feasibility spike | 已定 |
+| Phase 0 | 做 feasibility spike | 建议 |
 | Category | agent 加 category 可组合，Native 语义 | 已定 |
 | docs | writing category + executor | 建议 |
 | roster 激活 | Native 核心默认，OpenCode 独有按需 | 建议 |
