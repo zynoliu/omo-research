@@ -113,7 +113,7 @@
 <header>
   <p class="kicker">OpenCode V2 / 预设计研究</p>
   <h1>开始正式设计前，先把 V2 的事实补齐</h1>
-  <p class="deck">V2 2.4.2 的能力、实机 spike、fork/reuse 决策、parity matrix v0，以及正式设计前要拍板的六个选择。</p>
+  <p class="deck">V2 2.4.2 的能力、实机 spike、fork/reuse 决策、parity matrix v0，以及已经收敛的架构选择。</p>
   <div class="meta">
     <span><span class="dot" aria-hidden="true"></span>2026-11-29</span>
     <span>OpenCode v2.4.2</span>
@@ -121,7 +121,7 @@
     <span>HEAVY / 源码审计 + 实机 spike</span>
   </div>
   <blockquote class="focus">
-    <p><strong>结论</strong>：设计可以进入正式阶段，但不能按上一版直接写。V2 已经提供任务底座的大部分原语，插件应该做薄适配，不要重写一套任务引擎。正式设计前还差两个决定：todo-runner 是 subagent 还是 primary，fork/reuse 选哪条。plan 已定：它是 main 的模式，不是第二个 primary。</p>
+    <p><strong>结论</strong>：设计可以进入正式阶段，但不能按上一版直接写。V2 已经提供任务底座的大部分原语，插件应该做薄适配，不要重写一套任务引擎。架构决定已经齐了：plan 是 main 的模式，todo-runner 不建 agent，fork/reuse 选 B。下一步是 Phase 0 可行性和 1.0 设计。</p>
   </blockquote>
 </header>
 
@@ -141,13 +141,13 @@
 <main id="main">
 <section id="verdict" aria-labelledby="verdict-title">
   <h2 id="verdict-title"><span class="num">01</span>结论</h2>
-  <p class="statement">V2 支持设计里最贵的五个机制。任务底座不用重写。上游还没有可用的 V2 支持。正式设计前只剩两个决定。</p>
+  <p class="statement">V2 支持设计里最贵的五个机制。任务底座不用重写。上游还没有可用的 V2 支持。架构决定已经收敛，下一步是 Phase 0。</p>
   <ol>
     <li><strong>五个机制都有宿主原语</strong>：agent 注册、per-agent 权限与工具过滤、按请求生成参数、子会话与后台完成通知、idle 续跑。spike 已在 v2.4.2 上跑通。</li>
     <li><strong>任务底座是宿主能力，不是插件从零写的引擎</strong>：child session、Job 表、<code>&lt;background-result kind="subagent"&gt;</code>、worktree、storage 都在 host 侧。插件要做的是 task 工具、状态索引、控制面、证据合同。</li>
     <li><strong>仍然缺的东西</strong>：category、per-agent tool list、model fallback chain、team、DAG、完整 memory。这些是插件层，不是 host 层。</li>
     <li><strong>上游不可等</strong>：当前 OmO 根包没有 <code>./v2</code> 导出，<code>opencode-v2/server-entry.ts</code> 还是 stub；PR #9391 和 #9094 未合并；完整 fork #9389 基于 v5.1.4 和 <code>@opencode/plugin</code> 2.0.20。拿它当参考，按 2.4.2 重做薄适配。</li>
-    <li><strong>还差两个决定</strong>：todo-runner 是 subagent（需要 depth 2）还是 primary；fork/reuse 选 A、B 还是 C。plan 已定：main 的模式，不是第二个 primary。本文给推荐。</li>
+    <li><strong>架构决定已齐</strong>：plan 是 main 的模式；todo-runner 不建 agent；fork/reuse 选 B，兄弟包薄适配。下一步是 Phase 0 feasibility spike 和 1.0 详细设计。</li>
   </ol>
   <div class="callout">
     <p><strong>不需要再做一轮 OmO 通史。</strong>第一份架构报告已经够用。真正缺的是 V2 宿主事实和 parity 验收口径，这两样本页已经补上。下一步是正式设计，不是继续调研。</p>
@@ -419,13 +419,13 @@
 
 <section id="decisions" aria-labelledby="decisions-title">
   <h2 id="decisions-title"><span class="num">07</span>决策记录</h2>
-  <p>对齐基准按并集处理，这已经由你定下；“按能力而不是名字”是本文的展开方式。plan 已定：main 的模式，不是第二个 primary。main 模型、quick 路径、配置面、docs 角色这四项需要你拍板；实现顺序和 fork/reuse 是本文的建议。默认值已经写成推荐，若不改，正式设计按推荐走。</p>
+  <p>对齐基准按并集处理，这已经由你定下；“按能力而不是名字”是本文的展开方式。plan、todo-runner、fork/reuse 和阶段顺序已经定下。main 模型、quick 路径、配置面、docs 角色是产品偏好，正式设计会给默认值，你看到再改。</p>
   
 <div class="table-wrap">
 <table class="matrix fit">
 <colgroup><col style="width:15%"><col style="width:45%"><col style="width:32%"><col style="width:8%"></colgroup>
 <thead><tr><th scope="col">决策</th><th scope="col">推荐</th><th scope="col">理由</th><th scope="col">性质</th></tr></thead>
-<tbody><tr><td data-label="决策">对齐基准</td><td data-label="推荐">Native 7 + OpenCode 11 并集，按能力而不是名字；去重合并后 14 个 workforce 角色 + plan 入口 + docs，共 16 行</td><td data-label="理由">你已明确不接受精简版；矩阵已按能力展开</td><td data-label="性质"><span class="decision">已定方向</span></td></tr><tr><td data-label="决策">plan 形态</td><td data-label="推荐">已定：plan 是 main 的模式，不是第二个 primary；sticky，显式退出；小任务走对话/quick</td><td data-label="理由">你的目标是单个主 agent；访谈留在 main，与 Native 一致</td><td data-label="性质"><span class="decision">已定</span></td></tr><tr><td data-label="决策">main 模型</td><td data-label="推荐">判断力优先；执行、探索、quick 用快模型</td><td data-label="理由">main 的核心工作是意图、委派、验证、综合</td><td data-label="性质"><span class="decision">待拍板</span></td></tr><tr><td data-label="决策">quick 路径</td><td data-label="推荐">单文件、位置明确、低风险由 main 直接做；小多步走 quick category</td><td data-label="理由">降低委派税，同时保留审计</td><td data-label="性质"><span class="decision">待拍板</span></td></tr><tr><td data-label="决策">配置面</td><td data-label="推荐">用 <code>plugins</code> 的 options + 独立 <code>omo-v2.jsonc</code>；不新增顶层 <code>[opencode-v2]</code></td><td data-label="理由">V2 配置 schema 是 plugins/agents；V1 配置会自动归一化</td><td data-label="性质"><span class="decision">待拍板</span></td></tr><tr><td data-label="决策">docs 角色</td><td data-label="推荐">先 writing category + executor；只有出现独立文档工作流再升 subagent</td><td data-label="理由">避免 roster 膨胀；能力仍保留在矩阵里</td><td data-label="性质"><span class="decision">待拍板</span></td></tr><tr><td data-label="决策">实现顺序</td><td data-label="推荐">walking skeleton：插件加载、registry、task 包装、prompt、权限、证据；然后 plan gate、worktree、observability；最后 team/DAG/memory</td><td data-label="理由">先证明端到端，再扩能力；阶段是顺序不是删能力</td><td data-label="性质"><span class="decision">建议</span></td></tr><tr><td data-label="决策">fork/reuse</td><td data-label="推荐">选 B，兄弟包薄适配；fork 只做参考</td><td data-label="理由">V2 宿主原语足够；全量 fork 维护成本高</td><td data-label="性质"><span class="decision">建议</span></td></tr></tbody>
+<tbody><tr><td data-label="决策">对齐基准</td><td data-label="推荐">Native 7 + OpenCode 11 并集，按能力而不是名字；去重合并后 14 个 workforce 角色 + plan 入口 + docs，共 16 行</td><td data-label="理由">你已明确不接受精简版；矩阵已按能力展开</td><td data-label="性质"><span class="decision">已定方向</span></td></tr><tr><td data-label="决策">plan 形态</td><td data-label="推荐">已定：plan 是 main 的模式，不是第二个 primary；sticky，显式退出；小任务走对话/quick</td><td data-label="理由">你的目标是单个主 agent；访谈留在 main，与 Native 一致</td><td data-label="性质"><span class="decision">已定</span></td></tr><tr><td data-label="决策">main 模型</td><td data-label="推荐">判断力优先；执行、探索、quick 用快模型</td><td data-label="理由">main 的核心工作是意图、委派、验证、综合</td><td data-label="性质"><span class="decision">待拍板</span></td></tr><tr><td data-label="决策">quick 路径</td><td data-label="推荐">单文件、位置明确、低风险由 main 直接做；小多步走 quick category</td><td data-label="理由">降低委派税，同时保留审计</td><td data-label="性质"><span class="decision">待拍板</span></td></tr><tr><td data-label="决策">配置面</td><td data-label="推荐">用 <code>plugins</code> 的 options + 独立 <code>omo-v2.jsonc</code>；不新增顶层 <code>[opencode-v2]</code></td><td data-label="理由">V2 配置 schema 是 plugins/agents；V1 配置会自动归一化</td><td data-label="性质"><span class="decision">待拍板</span></td></tr><tr><td data-label="决策">docs 角色</td><td data-label="推荐">先 writing category + executor；只有出现独立文档工作流再升 subagent</td><td data-label="理由">避免 roster 膨胀；能力仍保留在矩阵里</td><td data-label="性质"><span class="decision">待拍板</span></td></tr><tr><td data-label="决策">实现顺序</td><td data-label="推荐">Phase 0 feasibility spike → Phase 1 walking skeleton → Phase 2 Native 纪律 → Phase 3 team/DAG/memory</td><td data-label="理由">先证明端到端，再扩能力；阶段是顺序不是删能力</td><td data-label="性质"><span class="decision">已定</span></td></tr><tr><td data-label="决策">todo-runner 形态</td><td data-label="推荐">已定：main 的 execute 模式，不建 agent</td><td data-label="理由">Native 没有 todo-runner；Atlas 只做参考</td><td data-label="性质"><span class="decision">已定</span></td></tr><tr><td data-label="决策">fork/reuse</td><td data-label="推荐">已定：B，兄弟包薄适配；fork 只做参考</td><td data-label="理由">V2 宿主原语足够；全量 fork 维护成本高</td><td data-label="性质"><span class="decision">已定</span></td></tr></tbody>
 </table>
 </div>
 </section>
@@ -442,7 +442,7 @@
 </div>
   <h3>下一步</h3>
   <ol>
-    <li><strong>拍板两件事</strong>：todo-runner 是 subagent（depth 2）还是 primary；fork/reuse 选 A、B 还是 C。plan 已定：main 的模式。</li>
+    <li><strong>进入 Phase 0</strong>：按 1.0 设计做 feasibility spike，验证 plan 模式、category、task 包装、权限和重启恢复；代码可丢弃，证据和模式留下。</li>
     <li><strong>补一轮小 spike</strong>：worktree + child session、取消/重启恢复、plan shell 守卫、permission ask 路径。半天到一天。</li>
     <li><strong>写正式设计</strong>：目标/非目标/约束/成功标准；宿主能力矩阵；总体架构；parity matrix；路由解析；prompt 拼装；工具与安全；任务引擎契约；配置/分发/迁移；UX/命令；阶段/验收/风险。</li>
     <li><strong>先做 walking skeleton</strong>：插件加载、agent/category registry、task 包装、prompt 层、权限、证据合同。端到端跑通后再加 plan gate、worktree、observability，最后 team/DAG/memory。</li>
