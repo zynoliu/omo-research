@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenCode V2 预设计研究</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body {
+    margin: 0;
+    background: light-dark(#fbfbf9, #0e0e0d);
+    color: light-dark(#1a1a19, #ecece8);
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
+    font-size: 16px;
+    line-height: 1.68;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .page { width: 100%; max-width: 1040px; margin: 0 auto; padding: 0 clamp(0.75rem, 3vw, 1.5rem) 5rem; }
+  .skip { position: absolute; left: -9999px; top: 0; background: light-dark(#fbfbf9, #0e0e0d); color: light-dark(#1a1a19, #ecece8); padding: .5rem .75rem; z-index: 10; }
+  .skip:focus { left: 1rem; top: 1rem; outline: 2px solid light-dark(#2e5d4f, #8fc7b4); }
+  header { padding: 2.75rem 0 2rem; border-bottom: 1px solid light-dark(#e5e5e2, #2a2a28); }
+  h1 { margin: 0 0 .85rem; max-width: 24ch; font-size: clamp(1.9rem, 5vw, 2.9rem); font-weight: 560; line-height: 1.12; letter-spacing: -.025em; }
+  .deck { margin: 0 0 1.25rem; max-width: 68ch; font-size: 1.05rem; color: light-dark(#62625f, #a3a39d); }
+  .meta { display: flex; flex-wrap: wrap; gap: .4rem 1rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .75rem; color: light-dark(#62625f, #a3a39d); }
+  .meta span { display: inline-flex; align-items: center; gap: .4rem; }
+  .meta span + span::before { content: ""; width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: .45; }
+  .dot { width: 5px; height: 5px; border-radius: 50%; background: light-dark(#2e5d4f, #8fc7b4); flex: none; }
+  .focus { margin: 1.5rem 0 0; padding: 0 0 0 1rem; border-left: 1px solid light-dark(#e5e5e2, #2a2a28); color: light-dark(#62625f, #a3a39d); font-size: .92rem; }
+  .focus p { margin: 0; max-width: 78ch; }
+  .focus strong { color: light-dark(#1a1a19, #ecece8); }
+  .toc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem 2rem; margin: 2rem 0 0; padding: 1rem 0 0; border-top: 1px solid light-dark(#e5e5e2, #2a2a28); font-size: .85rem; }
+  .toc a { display: flex; gap: .6rem; padding: .15rem 0; color: light-dark(#62625f, #a3a39d); text-decoration: none; }
+  .toc a:hover { color: light-dark(#1a1a19, #ecece8); }
+  .toc .n { min-width: 1.4rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .7rem; }
+  section { padding-top: 3.5rem; }
+  h2 { display: flex; align-items: baseline; gap: .75rem; margin: 0 0 1rem; padding-top: .9rem; border-top: 1px solid light-dark(#e5e5e2, #2a2a28); font-size: 1.45rem; font-weight: 600; line-height: 1.25; letter-spacing: -.015em; }
+  h2 .num { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .72rem; font-weight: 500; letter-spacing: .02em; color: light-dark(#62625f, #a3a39d); }
+  h3 { margin: 2rem 0 .6rem; font-size: 1rem; font-weight: 600; }
+  p { margin: 0 0 1rem; max-width: 78ch; }
+  ul, ol { margin: 0 0 1rem; padding-left: 1.2rem; }
+  li { margin: .35rem 0; max-width: 78ch; }
+  li::marker { color: light-dark(#62625f, #a3a39d); }
+  strong { font-weight: 600; }
+  code { padding: .1em .35em; border-radius: 4px; background: color-mix(in srgb, currentColor 6%, transparent); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .86em; overflow-wrap: anywhere; }
+  p, li, h1, h2, h3 { overflow-wrap: break-word; }
+  a { color: light-dark(#2e5d4f, #8fc7b4); text-underline-offset: .18em; }
+  a:focus-visible { outline: 2px solid light-dark(#2e5d4f, #8fc7b4); outline-offset: 3px; border-radius: 2px; }
+  .statement { max-width: 56ch; margin: 1.25rem 0 1.5rem; padding: .1rem 0 .1rem 1rem; border-left: 1px solid light-dark(#e5e5e2, #2a2a28); font-size: 1.2rem; line-height: 1.45; letter-spacing: -.01em; }
+  .callout { margin: 1.25rem 0 1.5rem; padding: 1rem 1.15rem; border: 1px solid light-dark(#e5e5e2, #2a2a28); border-radius: 10px; background: light-dark(#f5f4ef, #161a17); }
+  .callout p { margin: 0; }
+  .callout p + p { margin-top: .5rem; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin: 1rem 0 1.5rem; }
+  .grid2 > div { min-width: 0; }
+  .grid2 h3 { margin-top: 0; }
+  .table-wrap { margin: 1rem 0 1.5rem; overflow-x: auto; border: 1px solid light-dark(#e5e5e2, #2a2a28); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: .86rem; line-height: 1.5; }
+  .matrix { min-width: 0; table-layout: fixed; }
+  .matrix code, .matrix .mono { overflow-wrap: anywhere; }
+  th, td { padding: .6rem .7rem; text-align: left; vertical-align: top; border-bottom: 1px solid light-dark(#e9e9e5, #262a27); }
+  td { min-width: 0; overflow-wrap: anywhere; }
+  th { font-size: .72rem; font-weight: 600; letter-spacing: .02em; color: light-dark(#62625f, #a3a39d); background: light-dark(#f5f4ef, #161a17); white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .small { font-size: .75rem; }
+  .table-wrap table { table-layout: fixed; }
+  .cap-list { margin: 1rem 0 1.5rem; border-top: 1px solid light-dark(#e5e5e2, #2a2a28); }
+  .cap-row { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); gap: 1.25rem; padding: 1rem 0; border-bottom: 1px solid light-dark(#e9e9e5, #262a27); }
+  .cap-name { font-weight: 600; line-height: 1.4; }
+  .cap-name .status { margin-left: .35rem; }
+  .cap-body { min-width: 0; }
+  .cap-body p { margin: 0 0 .4rem; font-size: .86rem; line-height: 1.6; }
+  .cap-body p:last-child { margin-bottom: 0; }
+  .cap-body code, .cap-body .mono { overflow-wrap: anywhere; }
+  .cap-body .label { display: inline-block; min-width: 2.4rem; margin-right: .35rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .68rem; color: light-dark(#62625f, #a3a39d); }
+  @media (max-width: 760px) { .cap-row { grid-template-columns: 1fr; gap: .35rem; } }
+  .muted { color: light-dark(#62625f, #a3a39d); }
+  .status, .phase, .decision, .risk { display: inline-block; padding: .08rem .4rem; border-radius: 999px; font-size: .7rem; font-weight: 600; white-space: nowrap; }
+  .status.runtime { background: light-dark(#e3f0e8, #1c3327); color: light-dark(#2f6b45, #a7d7b9); }
+  .status.source { background: light-dark(#f5edda, #332b1b); color: light-dark(#8a5a1f, #e3c58e); }
+  .status.gap { background: light-dark(#f7e5df, #351f1a); color: light-dark(#9b4a33, #efb09e); }
+  .phase { background: light-dark(#eceae3, #232723); color: light-dark(#545a55, #b5bcb6); }
+  .decision { background: light-dark(#eceae3, #232723); color: light-dark(#545a55, #b5bcb6); }
+  .risk.高 { background: light-dark(#f7e5df, #351f1a); color: light-dark(#9b4a33, #efb09e); }
+  .risk.中 { background: light-dark(#f5edda, #332b1b); color: light-dark(#8a5a1f, #e3c58e); }
+  .sources { padding-left: 1.1rem; }
+  .sources li { margin: .45rem 0; }
+  .sources a { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .72rem; word-break: break-all; color: light-dark(#62625f, #a3a39d); }
+  .sources a:hover { color: light-dark(#2e5d4f, #8fc7b4); }
+  .kicker { margin: 0 0 .6rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .72rem; letter-spacing: .04em; color: light-dark(#62625f, #a3a39d); }
+  footer { padding-top: 3rem; border-top: 1px solid light-dark(#e5e5e2, #2a2a28); color: light-dark(#62625f, #a3a39d); font-size: .82rem; }
+  @media (max-width: 760px) {
+    .toc { grid-template-columns: 1fr; }
+    .grid2 { grid-template-columns: 1fr; }
+    .table-wrap { overflow-x: visible; border: 0; border-radius: 0; }
+    .matrix { min-width: 0; }
+    table, thead, tbody, tr, th, td { display: block; }
+    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    tr { padding: .75rem 0; border-bottom: 1px solid light-dark(#e5e5e2, #2a2a28); }
+    tr:last-child { border-bottom: 0; }
+    td { display: block; padding: .2rem 0; border-bottom: 0; }
+    td::before { content: attr(data-label); display: block; margin-bottom: .1rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .68rem; color: light-dark(#62625f, #a3a39d); }
+    td:first-child { font-weight: 600; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到主要内容</a>
+<div class="page">
+<header>
+  <p class="kicker">OpenCode V2 / 预设计研究</p>
+  <h1>开始正式设计前，先把 V2 的事实补齐</h1>
+  <p class="deck">V2 2.4.2 的能力、实机 spike、fork/reuse 决策、parity matrix v0，以及正式设计前要拍板的六个选择。</p>
+  <div class="meta">
+    <span><span class="dot" aria-hidden="true"></span>2026-11-29</span>
+    <span>OpenCode v2.4.2</span>
+    <span>OmO dev 5.1.87</span>
+    <span>HEAVY / 源码审计 + 实机 spike</span>
+  </div>
+  <blockquote class="focus">
+    <p><strong>结论</strong>：设计可以进入正式阶段，但不能按上一版直接写。V2 已经提供任务底座的大部分原语，插件应该做薄适配，不要重写一套任务引擎。正式设计前还差三个决定：plan 是 primary 还是 mode，todo-runner 是 subagent 还是 primary，fork/reuse 选哪条。</p>
+  </blockquote>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <a href="#verdict"><span class="n">01</span>结论</a>
+  <a href="#capabilities"><span class="n">02</span>V2 能力矩阵</a>
+  <a href="#spike"><span class="n">03</span>Spike 证据</a>
+  <a href="#reuse"><span class="n">04</span>Fork 还是复用</a>
+  <a href="#parity"><span class="n">05</span>Parity matrix v0</a>
+  <a href="#corrections"><span class="n">06</span>设计评审要改的地方</a>
+  <a href="#decisions"><span class="n">07</span>决策记录</a>
+  <a href="#risks"><span class="n">08</span>风险与下一步</a>
+  <a href="#sources"><span class="n">09</span>来源与方法</a>
+</nav>
+
+<main id="main">
+<section id="verdict" aria-labelledby="verdict-title">
+  <h2 id="verdict-title"><span class="num">01</span>结论</h2>
+  <p class="statement">V2 支持设计里最贵的五个机制。任务底座不用重写。上游还没有可用的 V2 支持。正式设计前只剩三个决定。</p>
+  <ol>
+    <li><strong>五个机制都有宿主原语</strong>：agent 注册、per-agent 权限与工具过滤、按请求生成参数、子会话与后台完成通知、idle 续跑。spike 已在 v2.4.2 上跑通。</li>
+    <li><strong>任务底座是宿主能力，不是插件从零写的引擎</strong>：child session、Job 表、<code>&lt;background-result kind="subagent"&gt;</code>、worktree、storage 都在 host 侧。插件要做的是 task 工具、状态索引、控制面、证据合同。</li>
+    <li><strong>仍然缺的东西</strong>：category、per-agent tool list、model fallback chain、team、DAG、完整 memory。这些是插件层，不是 host 层。</li>
+    <li><strong>上游不可等</strong>：当前 OmO 根包没有 <code>./v2</code> 导出，<code>opencode-v2/server-entry.ts</code> 还是 stub；PR #9391 和 #9094 未合并；完整 fork #9389 基于 v5.1.4 和 <code>@opencode/plugin</code> 2.0.20。拿它当参考，按 2.4.2 重做薄适配。</li>
+    <li><strong>还差三个决定</strong>：plan 是 primary 还是 mode；todo-runner 是 subagent（需要 depth 2）还是 primary；fork/reuse 选 A、B 还是 C。本文给推荐。</li>
+  </ol>
+  <div class="callout">
+    <p><strong>不需要再做一轮 OmO 通史。</strong>第一份架构报告已经够用。真正缺的是 V2 宿主事实和 parity 验收口径，这两样本页已经补上。下一步是正式设计，不是继续调研。</p>
+  </div>
+</section>
+
+<section id="capabilities" aria-labelledby="capabilities-title">
+  <h2 id="capabilities-title"><span class="num">02</span>V2 能力矩阵</h2>
+  <p>下表只列会影响设计的宿主能力。证据行是固定 commit <code>fc31a48</code> 下的文件与行号。状态“实机”表示本轮 spike 跑过；“源码”表示读过实现但未跑；“缺口”表示 V2 没有直接对应。</p>
+  <div class="cap-list"><div class="cap-row">
+  <div class="cap-name">插件加载与配置 <span class="status runtime">实机</span></div>
+  <div class="cap-body">
+    <p><span class="label">机制</span>config <code>plugins</code> 数组，<code>Plugin.define({id, setup})</code>，本地目录或 npm 包</p>
+    <p><span class="label">证据</span><span class="mono small">packages/schema/src/config/plugin.ts:6,11,14；packages/plugin/src/promise/plugin.ts:27,66,71；packages/core/src/plugin/module.ts:81,107</span></p>
+    <p><span class="label">含义</span>插件可以作为独立包加载，配置放在 plugins 的 options 里</p>
+  </div>
+</div><div class="cap-row">
+  <div class="cap-name">Agent 注册与模式 <span class="status runtime">实机</span></div>
+  <div class="cap-body">
+    <p><span class="label">机制</span><code>ctx.agent.transform</code>，Agent.Info 有 model、request、system、instructions、mode、permissions、steps</p>
+    <p><span class="label">证据</span><span class="mono small">packages/plugin/src/promise/agent.ts:6,14；packages/schema/src/agent.ts:23-44</span></p>
+    <p><span class="label">含义</span>main/plan/worker 都能用 agent 注册；没有独立的 mode 类型，plan 仍是一个 primary agent</p>
+  </div>
+</div><div class="cap-row">
+  <div class="cap-name">工具注册 <span class="status runtime">实机</span></div>
+  <div class="cap-body">
+    <p><span class="label">机制</span><code>ctx.tool.transform(editor.add)</code>，工具带 description、input、output、execute</p>
+    <p><span class="label">证据</span><span class="mono small">packages/plugin/src/promise/tool.ts:34,83</span></p>
+    <p><span class="label">含义</span>registry 是插件的主入口；spike 里 spike_echo 成功执行</p>
+  </div>
+</div><div class="cap-row">
+  <div class="cap-name">工具前后守卫 <span class="status runtime">实机</span></div>
+  <div class="cap-body">
+    <p><span class="label">机制</span><code>ctx.tool.hook("execute.before" / "execute.after")</code></p>
+    <p><span class="label">证据</span><span class="mono small">packages/plugin/src/promise/tool.ts:51</span></p>
+    <p><span class="label">含义</span>可以改参数、拦调用、收集证据；spike 已触发</p>
+  </div>
+</div><div class="cap-row">
+  <div class="cap-name">请求上下文 <span class="status runtime">实机</span></div>
+  <div class="cap-body">
+    <p><span class="label">机制</span><code>ctx.session.hook("context")</code> 收到 system、messages、tools、options，可修改</p>
+    <p><span class="label">证据</span><span class="mono small">packages/plugin/src/promise/session.ts:40；packages/core/src/session/model-request.ts:285,292,317</span></p>
+    <p><span class="label">含义</span>系统提示、消息、工具呈现、temperature/topP/maxTokens 都能按请求改；spike 已改 temperature 并删工具</p>
+  </div>
+</div><div class="cap-row">
+  <div class="cap-name">按请求模型覆盖 <span class="status runtime">实机</span></div>
+  <div class="cap-body">
+    <p><span class="label">机制</span><code>ctx.session.hook("experimental.model.resolve")</code>，可在同一 provider 内换模型</p>
+    <p><span class="label">证据</span><span class="mono small">packages/plugin/src/promise/session.ts:71-82,214</span></p>
+    <p><span class="label">含义</span>跨 provider 的模型链要在 spawn 时解析；不能靠这个 hook 跨 provider</p>
+  </div>
+</div><div class="cap-row">
+  <div class="cap-name">模型请求头 <span class="status source">源码</span></div>
+  <div class="cap-body">
+    <p><span class="label">机制</span><code>ctx.session.hook("model.request")</code> 可改 baseURL 和 headers</p>
+    <p><span class="label">证据</span><span class="mono small">packages/plugin/src/promise/session.ts:84-91,215</span></p>
+    <p><span class="label">含义</span>Copilot 等 provider 的 header 适配有位置</p>
+  </div>
+</div><div class="cap-row">
+  <div class="cap-name">空闲续跑 <span class="status runtime">实机</span></div>
+  <div class="cap-body">
+    <p><span class="label">机制</span><code>ctx.session.hook("experimental.idle")</code>，带 background 列表，可注入 synthetic 输入</p>
+    <p><span class="label">证据</span><span class="mono small">packages/plugin/src/promise/session.ts:195-205,222</span></p>
+    <p><span class="label">含义</span>goal/continuation 的宿主原语；spike 已触发</p>
+  </div>
+</div><div class="cap-row">
+  <div class="cap-name">子会话与 subagent <span class="status runtime">实机</span></div>
+  <div class="cap-body">
+    <p><span class="label">机制</span>内置 <code>subagent</code> 工具，Session.create({parentID})；子会话完成发 <code>&lt;background-result kind="subagent"&gt;</code></p>
+    <p><span class="label">证据</span><span class="mono small">packages/core/src/tool/plugin/subagent.ts:30-57；packages/client/src/effect/api/api.ts:154-163；packages/core/src/session/subagent-completion.ts:66,84</span></p>
+    <p><span class="label">含义</span>任务底座的 spawn/collect/background 已经存在；spike 已 spawn 并收到结果</p>
+  </div>
+</div><div class="cap-row">
+  <div class="cap-name">后台任务持久化 <span class="status source">源码</span></div>
+  <div class="cap-body">
+    <p><span class="label">机制</span>Job 表、SubagentJob、background job、重启恢复、取消</p>
+    <p><span class="label">证据</span><span class="mono small">packages/core/src/job.ts:33,70,169,276；packages/core/src/session/subagent-job.ts</span></p>
+    <p><span class="label">含义</span>崩溃恢复不用从零写；插件只补自己的 boulder/ledger 状态</p>
+  </div>
+</div><div class="cap-row">
+  <div class="cap-name">取消与中断 <span class="status source">源码</span></div>
+  <div class="cap-body">
+    <p><span class="label">机制</span><code>session.interrupt</code>、Job.cancel、SubagentJob 的取消语义</p>
+    <p><span class="label">证据</span><span class="mono small">packages/client/src/effect/api/api.ts:413；packages/core/src/job.ts:169</span></p>
+    <p><span class="label">含义</span>控制面需要包一层 task_cancel；spike 未跑取消路径</p>
+  </div>
+</div><div class="cap-row">
+  <div class="cap-name">权限 <span class="status runtime">实机</span></div>
+  <div class="cap-body">
+    <p><span class="label">机制</span>Agent/Session 的 Permission.Ruleset，last-match-wins，deny/ask/allow；<code>ctx.permission.hook("evaluate")</code> 和 <code>assert</code></p>
+    <p><span class="label">证据</span><span class="mono small">packages/schema/src/permission.ts:56,60,66；packages/core/src/permission/policy.ts:29-31,74-86；packages/plugin/src/promise/permission.ts:8-24</span></p>
+    <p><span class="label">含义</span>权限是硬边界；spike 里 general 被 deny spike_echo 后没有调用成功</p>
+  </div>
+</div><div class="cap-row">
+  <div class="cap-name">工作树隔离 <span class="status source">源码</span></div>
+  <div class="cap-body">
+    <p><span class="label">机制</span><code>ctx.worktree.create/remove/list</code>，WorktreeCreateInput/Result</p>
+    <p><span class="label">证据</span><span class="mono small">packages/plugin/src/promise/worktree.ts:15-20；packages/plugin/src/worktree.ts:1-19</span></p>
+    <p><span class="label">含义</span>阶段 1 可以加最小 worktree 隔离；spike 未跑</p>
+  </div>
+</div><div class="cap-row">
+  <div class="cap-name">插件存储 <span class="status source">源码</span></div>
+  <div class="cap-body">
+    <p><span class="label">机制</span><code>ctx.storage.get/set/remove/scan</code>，JSON 持久化</p>
+    <p><span class="label">证据</span><span class="mono small">packages/plugin/src/promise/storage.ts:4</span></p>
+    <p><span class="label">含义</span>boulder、ledger、plan gate、任务索引都可以放这里</p>
+  </div>
+</div><div class="cap-row">
+  <div class="cap-name">命令 <span class="status source">源码</span></div>
+  <div class="cap-body">
+    <p><span class="label">机制</span><code>ctx.command.transform(editor.add)</code></p>
+    <p><span class="label">证据</span><span class="mono small">packages/plugin/src/promise/command.ts:13,23</span></p>
+    <p><span class="label">含义</span>/plan、/execute、/goal、/stop-continuation 的入口</p>
+  </div>
+</div><div class="cap-row">
+  <div class="cap-name">技能 <span class="status source">源码</span></div>
+  <div class="cap-body">
+    <p><span class="label">机制</span><code>ctx.skill.transform</code>，Skill.Info 有 id/name/description/path/content</p>
+    <p><span class="label">证据</span><span class="mono small">packages/plugin/src/promise/skill.ts:6,14；packages/core/src/plugin/skill/opencode/api/skill.md</span></p>
+    <p><span class="label">含义</span>OmO 的 SKILL.md 体系可以迁过来</p>
+  </div>
+</div><div class="cap-row">
+  <div class="cap-name">MCP <span class="status source">源码</span></div>
+  <div class="cap-body">
+    <p><span class="label">机制</span><code>ctx.mcp.transform</code>，Mcp.ServerConfig 可增删改</p>
+    <p><span class="label">证据</span><span class="mono small">packages/plugin/src/promise/mcp.ts:6,14</span></p>
+    <p><span class="label">含义</span>OmO 的 MCP 注入可以复用；注意用户层 allowlist</p>
+  </div>
+</div><div class="cap-row">
+  <div class="cap-name">事件与 RPC <span class="status source">源码</span></div>
+  <div class="cap-body">
+    <p><span class="label">机制</span><code>ctx.event.subscribe</code>，<code>ctx.rpc.register</code></p>
+    <p><span class="label">证据</span><span class="mono small">packages/plugin/src/promise/event.ts:6；packages/plugin/src/promise/plugin.ts:27</span></p>
+    <p><span class="label">含义</span>任务状态、TUI、CLI 控制面</p>
+  </div>
+</div><div class="cap-row">
+  <div class="cap-name">内置 Plan <span class="status source">源码</span></div>
+  <div class="cap-body">
+    <p><span class="label">机制</span>primary agent <code>plan</code>，edit 只允许 <code>~/.opencode/plan</code>，question 允许；不禁 shell</p>
+    <p><span class="label">证据</span><span class="mono small">packages/core/src/plugin/plan.ts:11,26,31-35</span></p>
+    <p><span class="label">含义</span>设计里的 hard plan 可以直接改造这个 agent；必须补 shell 守卫</p>
+  </div>
+</div><div class="cap-row">
+  <div class="cap-name">内置 Goal <span class="status source">源码</span></div>
+  <div class="cap-body">
+    <p><span class="label">机制</span>active goal、评委、idle 续跑、重启暂停、轮次/停滞上限、/goal 命令</p>
+    <p><span class="label">证据</span><span class="mono small">packages/core/src/plugin/goal.ts:16-19,140,209,225</span></p>
+    <p><span class="label">含义</span>ulw-loop 不应重写一套 goal；复用或扩展</p>
+  </div>
+</div><div class="cap-row">
+  <div class="cap-name">Home memory <span class="status source">源码</span></div>
+  <div class="cap-body">
+    <p><span class="label">机制</span>reference 注入 + 每日维护会话，不是 git-backed 长期记忆</p>
+    <p><span class="label">证据</span><span class="mono small">packages/core/src/plugin/home-memory.ts:54,71,87-100</span></p>
+    <p><span class="label">含义</span>设计里的 memory 仍要插件实现；不能把 home-memory 当 OmO memory</p>
+  </div>
+</div></div>
+  <h3>V2 没有直接对应的部分</h3>
+  
+<div class="table-wrap">
+<table class="matrix fit">
+<colgroup><col style="width:18%"><col style="width:30%"><col style="width:42%"><col style="width:10%"></colgroup>
+<thead><tr><th scope="col">缺口</th><th scope="col">V2 现状</th><th scope="col">插件要做什么</th><th scope="col">阶段</th></tr></thead>
+<tbody><tr><td data-label="缺口">Category</td><td data-label="V2 现状">V2 没有 category 概念，只有 agent 和 model</td><td data-label="插件要做什么">在插件里做 category 解析层，解析成 agent + model + variant + prompt 增量 + 工具策略</td><td data-label="阶段"><span class="phase">阶段 1</span></td></tr><tr><td data-label="缺口">per-agent tool list</td><td data-label="V2 现状">Agent.Info 没有 tools 字段，只有 permissions</td><td data-label="插件要做什么">权限做硬边界，context hook 做请求级呈现；注意 Code Mode 目录</td><td data-label="阶段"><span class="phase">阶段 1</span></td></tr><tr><td data-label="缺口">model fallback chain</td><td data-label="V2 现状">Agent.Info 只有一个 model，没有 fallback 链</td><td data-label="插件要做什么">在 spawn 前解析链；跨 provider 不能在请求中切</td><td data-label="阶段"><span class="phase">阶段 1</span></td></tr><tr><td data-label="缺口">team</td><td data-label="V2 现状">没有 team 原语</td><td data-label="插件要做什么">用 child sessions + storage + rpc + event 构建 lead/member</td><td data-label="阶段"><span class="phase">阶段 3</span></td></tr><tr><td data-label="缺口">DAG</td><td data-label="V2 现状">没有 DAG 原语</td><td data-label="插件要做什么">用 sessions + storage + event + worktree 构建 WAL/checkpoint</td><td data-label="阶段"><span class="phase">阶段 3</span></td></tr><tr><td data-label="缺口">完整 memory</td><td data-label="V2 现状">home-memory 只是 reference + 每日维护</td><td data-label="插件要做什么">git-backed memory 作为插件实现，或复用 OmO memory 包</td><td data-label="阶段"><span class="phase">阶段 3</span></td></tr><tr><td data-label="缺口">task control tools</td><td data-label="V2 现状">subagent 工具只 spawn/follow-up，没有 cancel/output/status 工具</td><td data-label="插件要做什么">插件加 task_output/task_cancel/task_send/task_list</td><td data-label="阶段"><span class="phase">阶段 1</span></td></tr><tr><td data-label="缺口">跨 provider 模型覆盖</td><td data-label="V2 现状">experimental.model.resolve 只允许同 provider</td><td data-label="插件要做什么">category 模型链在 spawn 时解析；需要跨 provider 时用 child session 的 model</td><td data-label="阶段"><span class="phase">阶段 1</span></td></tr><tr><td data-label="缺口">Code Mode 工具边界</td><td data-label="V2 现状">Code Mode 目录可能包含未在 context.tools 中展示的工具</td><td data-label="插件要做什么">权限 deny 是硬边界；不要只靠删 context.tools</td><td data-label="阶段"><span class="phase">阶段 1</span></td></tr></tbody>
+</table>
+</div>
+  <div class="callout">
+    <p><strong>最重要的修正</strong>：权限是硬边界，<code>SessionContext.tools</code> 是请求级呈现。Code Mode 的目录可能包含没有出现在 <code>event.tools</code> 里的工具，所以“从上下文里删掉”不能当成安全边界；要挡工具，用 <code>permissions</code> 的 deny。</p>
+  </div>
+</section>
+
+<section id="spike" aria-labelledby="spike-title">
+  <h2 id="spike-title"><span class="num">03</span>Spike 证据</h2>
+  <p>spike 是一个本地插件包，用隔离配置加载，真实模型为 <code>google/gemini-3.5-flash-lite</code>。命令在临时 git 项目里执行，没有改用户配置。完整日志在 <code>.omo/ulw-research/20261129-v2-pre-design/spike-setup.jsonl</code>，命令在 <code>spike-commands.md</code>。</p>
+  
+<div class="table-wrap">
+<table class="matrix fit">
+<colgroup><col style="width:19%"><col style="width:48%"><col style="width:25%"><col style="width:8%"></colgroup>
+<thead><tr><th scope="col">场景</th><th scope="col">调用 / 可观察结果</th><th scope="col">证据</th><th scope="col">结果</th></tr></thead>
+<tbody><tr><td data-label="场景">插件加载 + 自定义 agent</td><td data-label="调用 / 可观察结果"><code>opencode --standalone debug agents</code><br><span class="muted">输出包含 <code>spike</code>，mode=primary</span></td><td data-label="证据"><span class="mono small">spike-setup.jsonl</span></td><td data-label="结果"><strong>PASS</strong></td></tr><tr><td data-label="场景">自定义工具执行</td><td data-label="调用 / 可观察结果"><code>opencode --standalone run --agent spike --model google/gemini-3.5-flash-lite --auto "Call spike_echo..."</code><br><span class="muted">终端出现 <code>spike_echo {"text":"hello"}</code> 和 <code>DONE</code></span></td><td data-label="证据"><span class="mono small">spike-setup.jsonl</span></td><td data-label="结果"><strong>PASS</strong></td></tr><tr><td data-label="场景">context hook</td><td data-label="调用 / 可观察结果">同一次运行<br><span class="muted">before 10 个工具，after 8 个（删掉 glob/websearch），temperature=0.1，systemParts=5</span></td><td data-label="证据"><span class="mono small">spike-setup.jsonl</span></td><td data-label="结果"><strong>PASS</strong></td></tr><tr><td data-label="场景">model.resolve hook</td><td data-label="调用 / 可观察结果">同一次运行<br><span class="muted">日志出现 primary 和 title 的 model/agent</span></td><td data-label="证据"><span class="mono small">spike-setup.jsonl</span></td><td data-label="结果"><strong>PASS</strong></td></tr><tr><td data-label="场景">experimental.idle</td><td data-label="调用 / 可观察结果">同一次运行<br><span class="muted">日志出现 idle，background=[]</span></td><td data-label="证据"><span class="mono small">spike-setup.jsonl</span></td><td data-label="结果"><strong>PASS</strong></td></tr><tr><td data-label="场景">subagent + 后台结果</td><td data-label="调用 / 可观察结果">父 agent 调 <code>subagent</code>，子 agent 为 general<br><span class="muted">父会话 messages 3→5，子会话独立 context，父收到 background-result 后继续</span></td><td data-label="证据"><span class="mono small">spike-setup.jsonl</span></td><td data-label="结果"><strong>PASS</strong></td></tr><tr><td data-label="场景">权限 deny</td><td data-label="调用 / 可观察结果">general 的 permissions 加 <code>spike_echo deny</code><br><span class="muted">子 agent 没有成功调用 spike_echo，改为搜索</span></td><td data-label="证据"><span class="mono small">spike-setup.jsonl</span></td><td data-label="结果"><strong>PASS</strong></td></tr><tr><td data-label="场景">worktree / 崩溃恢复 / plan 模式 / 命令 / 技能 / MCP</td><td data-label="调用 / 可观察结果">未跑<br><span class="muted">源码审计通过，但未做运行时验证</span></td><td data-label="证据"><span class="mono small">spike-setup.jsonl</span></td><td data-label="结果"><strong>未验证</strong></td></tr></tbody>
+</table>
+</div>
+  <h3>这次 spike 证明了什么</h3>
+  <ul>
+    <li>插件可以在 V2 2.4.2 里加载，自定义 agent 会出现在 <code>debug agents</code> 的输出里。</li>
+    <li>自定义工具能被模型调用，工具前后 hook 都会触发。</li>
+    <li><code>session.context</code> 能改 temperature，能删掉实际存在的工具（glob、websearch），并能看到 systemParts 和 messages 的变化。</li>
+    <li><code>experimental.model.resolve</code> 会在 primary 和 title 请求上触发。</li>
+    <li>父 agent 能用内置 <code>subagent</code> 工具 spawn 子会话，子会话完成后父会话收到结果并继续，父会话的 messages 从 3 增到 5。</li>
+    <li>子 agent 被 <code>permissions</code> 拒绝 <code>spike_echo</code> 后，没有成功调用该工具。</li>
+  </ul>
+  <h3>这次 spike 没有证明什么</h3>
+  <ul>
+    <li>没有跑 worktree 隔离、崩溃恢复、plan 模式的 shell 守卫、命令/技能/MCP 注册。</li>
+    <li>没有跑取消、重启恢复、跨 provider 模型链、完整 compaction 续跑。</li>
+    <li>这些都在源码里存在，但要在正式设计前补一轮小 spike，不要把源码审计当成运行时保证。</li>
+  </ul>
+</section>
+
+<section id="reuse" aria-labelledby="reuse-title">
+  <h2 id="reuse-title"><span class="num">04</span>Fork 还是复用</h2>
+  <p>上游已经有人把 OmO 移植到 V2，但基线是 5.1.4 和 <code>@opencode/plugin</code> 2.0.20；当前 V2 是 2.4.2，API 已经更厚。全量 fork 不是零成本，薄适配也不是零成本，下面把三条路摆出来。</p>
+  
+<div class="table-wrap">
+<table class="matrix fit">
+<colgroup><col style="width:13%"><col style="width:24%"><col style="width:23%"><col style="width:25%"><col style="width:8%"><col style="width:7%"></colgroup>
+<thead><tr><th scope="col">方案</th><th scope="col">做什么</th><th scope="col">优点</th><th scope="col">代价</th><th scope="col">工作量</th><th scope="col">判断</th></tr></thead>
+<tbody><tr><td data-label="方案">A. Fork OmO 全量</td><td data-label="做什么">以 fazulfi/omo-v2 或当前 OmO 为基座，把 V2 层并回，再升级到 2.4.2</td><td data-label="优点">复用 prompts、tools、task、memory，最快接近全量 parity</td><td data-label="代价">SUL 许可证约束；fork 基线 5.1.4，落后当前 5.1.87；V2 API 从 2.0.20 到 2.4.2 有变化；上游同步成本高</td><td data-label="工作量">高</td><td data-label="判断">个人自用且接受维护成本时可选</td></tr><tr><td data-label="方案">B. 兄弟包薄适配</td><td data-label="做什么">在 OmO monorepo 或同级新建 omo-v2 包，复用 host-neutral 包，V2 宿主原语做底座</td><td data-label="优点">架构干净；上游可同步；V2 2.4.2 能力足够；fork 只做参考</td><td data-label="代价">要自己实现 category、team、DAG、memory 的 V2 版；需要维护两套 adapter</td><td data-label="工作量">中</td><td data-label="判断">推荐</td></tr><tr><td data-label="方案">C. Greenfield</td><td data-label="做什么">只借 OmO 概念，从零写插件</td><td data-label="优点">最小依赖；完全可控</td><td data-label="代价">重写量大；prompt、工具、任务语义都要重建；很难做到 parity</td><td data-label="工作量">很高</td><td data-label="判断">不推荐，除非只想做小插件</td></tr></tbody>
+</table>
+</div>
+  <div class="callout">
+    <p><strong>推荐 B</strong>：在 OmO monorepo 或同级新建 <code>omo-v2</code> 适配包，复用 host-neutral 的 prompts、model-core、delegate-core、config 包，V2 宿主原语做任务底座。fazulfi 的 fork 当参考实现，不当长期主线。理由是 V2 2.4.2 已经提供 task/child/background/worktree/storage，重写一套只会多一份状态和一份恢复逻辑。</p>
+  </div>
+  <h3>许可与上游</h3>
+  <ul>
+    <li>OmO 是 Sustainable Use License 1.0。个人、非商业使用可以；分发要免费并保留声明；修改版要标注修改。若未来要商业发布，先读 LICENSE.md。</li>
+    <li>OpenCode 是 MIT。V2 2.4.2 发布于 2026-11-26，V1 最新发布仍是 1.19.6，两条线并存。</li>
+    <li>OmO dev 5.1.87 的 V2 入口还是 stub；PR #9391 是 scaffold，PR #9094 是部分移植，二者都未合并。不要等上游。</li>
+  </ul>
+</section>
+
+<section id="parity" aria-labelledby="parity-title">
+  <h2 id="parity-title"><span class="num">05</span>Parity matrix v0</h2>
+  <p>这张表把“至少对齐 OmO”变成可检查的行。角色按能力合并，不按名字堆叠；阶段是顺序，不是删能力。模型栏是建议默认值，来自第一份报告的固定快照，实施时要重新核对。状态表示宿主机制是否实机验证，不表示该角色的完整 prompt 和模型已经验收。</p>
+  <h3>角色</h3>
+  
+<div class="table-wrap">
+<table class="matrix fit">
+<colgroup><col style="width:18%"><col style="width:18%"><col style="width:20%"><col style="width:20%"><col style="width:12%"><col style="width:12%"></colgroup>
+<thead><tr><th scope="col">插件角色 / 来源</th><th scope="col">V2 模式 / 模型</th><th scope="col">工具 / 权限</th><th scope="col">Prompt</th><th scope="col">工作流 / 阶段</th><th scope="col">验收 / 状态</th></tr></thead>
+<tbody><tr><td data-label="插件角色 / 来源"><strong>main</strong><br><span class="muted">sisyphus (OC)</span></td><td data-label="V2 模式 / 模型"><span class="mono">primary</span><br>强判断模型，fallback 快模型</td><td data-label="工具 / 权限">read, shell(read-only guard), subagent, question; 默认 deny edit/write, quick 例外</td><td data-label="Prompt">编排者 + Intent Gate + 六段 brief + 独立验证</td><td data-label="工作流 / 阶段">所有入口<br><span class="phase">阶段 1</span></td><td data-label="验收 / 状态">能对话、委派、读 diff、跑诊断；默认不能写业务代码；quick 例外可审计<br><span class="status runtime">实机</span></td></tr><tr><td data-label="插件角色 / 来源"><strong>plan</strong><br><span class="muted">prometheus (OC) / built-in plan</span></td><td data-label="V2 模式 / 模型"><span class="mono">primary</span><br>Fable 5.2 xhigh</td><td data-label="工具 / 权限">read/grep/glob; shell 只读白名单; edit 只允许 .omo/plans</td><td data-label="Prompt">计划模式，sticky，讨论计划，不实现</td><td data-label="工作流 / 阶段">plan<br><span class="phase">阶段 1</span></td><td data-label="验收 / 状态">计划模式外 edit 被拒；shell 只读；do X 仍为 plan X；显式退出<br><span class="status source">源码</span></td></tr><tr><td data-label="插件角色 / 来源"><strong>planner</strong><br><span class="muted">prometheus 分析角色</span></td><td data-label="V2 模式 / 模型"><span class="mono">subagent</span><br>Fable 5.2 xhigh</td><td data-label="工具 / 权限">read/grep/glob/LSP; 不写业务代码</td><td data-label="Prompt">代码库分析、草案、计划结构</td><td data-label="工作流 / 阶段">plan<br><span class="phase">阶段 1</span></td><td data-label="验收 / 状态">返回计划草案和证据；不能写业务文件<br><span class="status source">源码</span></td></tr><tr><td data-label="插件角色 / 来源"><strong>plan-consultant</strong><br><span class="muted">metis (OC) / Native plan-consultant</span></td><td data-label="V2 模式 / 模型"><span class="mono">subagent</span><br>Fable 5.2 max</td><td data-label="工具 / 权限">只读；不能委派</td><td data-label="Prompt">计划前缺口分析、问题、风险、验收标准</td><td data-label="工作流 / 阶段">plan<br><span class="phase">阶段 2</span></td><td data-label="验收 / 状态">输出问题和风险；不能写文件；不能 spawn<br><span class="status source">源码</span></td></tr><tr><td data-label="插件角色 / 来源"><strong>plan-reviewer</strong><br><span class="muted">momus (OC) / Native plan-reviewer</span></td><td data-label="V2 模式 / 模型"><span class="mono">subagent</span><br>GPT-6.2 Astra xhigh</td><td data-label="工具 / 权限">只读；one-shot；不能 task_send</td><td data-label="Prompt">只评审一个 .omo/plans/*.md</td><td data-label="工作流 / 阶段">plan<br><span class="phase">阶段 2</span></td><td data-label="验收 / 状态">内联计划被拒；只读文件；OKAY/REJECT<br><span class="status source">源码</span></td></tr><tr><td data-label="插件角色 / 来源"><strong>executor</strong><br><span class="muted">sisyphus-junior (OC)</span></td><td data-label="V2 模式 / 模型"><span class="mono">subagent</span><br>category 解析，默认 Sonnet 5.5 medium</td><td data-label="工具 / 权限">edit/write/execute/read/grep/glob; deny subagent/question</td><td data-label="Prompt">Focused executor，直接执行，不重新规划</td><td data-label="工作流 / 阶段">execute, quick<br><span class="phase">阶段 1</span></td><td data-label="验收 / 状态">实现小任务，跑测试，返回改动文件与证据<br><span class="status runtime">实机</span></td></tr><tr><td data-label="插件角色 / 来源"><strong>deep-executor</strong><br><span class="muted">hephaestus (OC)</span></td><td data-label="V2 模式 / 模型"><span class="mono">subagent</span><br>GPT 系，高推理档</td><td data-label="工具 / 权限">完整执行 + 可选 subagent（需要 depth 2）</td><td data-label="Prompt">自主深度执行，探索、计划、执行、验证</td><td data-label="工作流 / 阶段">execute<br><span class="phase">阶段 2</span></td><td data-label="验收 / 状态">多步自主任务；若委派，depth 2 生效<br><span class="status gap">缺口</span></td></tr><tr><td data-label="插件角色 / 来源"><strong>todo-runner</strong><br><span class="muted">atlas (OC)</span></td><td data-label="V2 模式 / 模型"><span class="mono">subagent 或 primary</span><br>Sonnet 5.5 或更强</td><td data-label="工具 / 权限">read/edit/execute + subagent（需要 depth 2）</td><td data-label="Prompt">conductor，按计划分波，勾选，Final Wave</td><td data-label="工作流 / 阶段">execute<br><span class="phase">阶段 2</span></td><td data-label="验收 / 状态">读计划，分波 spawn executor，勾选，Final Wave<br><span class="status gap">缺口</span></td></tr><tr><td data-label="插件角色 / 来源"><strong>oracle</strong><br><span class="muted">oracle (OC)</span></td><td data-label="V2 模式 / 模型"><span class="mono">subagent</span><br>GPT-5.6 Sol xhigh</td><td data-label="工具 / 权限">只读；deny write/edit/subagent</td><td data-label="Prompt">只读高智力顾问，先结论后证据</td><td data-label="工作流 / 阶段">review, plan<br><span class="phase">阶段 1</span></td><td data-label="验收 / 状态">给建议；不能写文件；不能委派<br><span class="status source">源码</span></td></tr><tr><td data-label="插件角色 / 来源"><strong>explore</strong><br><span class="muted">explore (OC) / Native explore</span></td><td data-label="V2 模式 / 模型"><span class="mono">subagent</span><br>快速模型链</td><td data-label="工具 / 权限">read/grep/glob/shell(read-only)/LSP; deny write</td><td data-label="Prompt">并行搜索，结构化结果，绝对路径</td><td data-label="工作流 / 阶段">research, plan, execute<br><span class="phase">阶段 1</span></td><td data-label="验收 / 状态">并行搜索并返回绝对路径；不能写<br><span class="status source">源码</span></td></tr><tr><td data-label="插件角色 / 来源"><strong>librarian</strong><br><span class="muted">librarian (OC) / Native librarian</span></td><td data-label="V2 模式 / 模型"><span class="mono">subagent</span><br>快速模型链</td><td data-label="工具 / 权限">webfetch/websearch/read; deny write</td><td data-label="Prompt">外部文档与 OSS 研究，permalink 证据</td><td data-label="工作流 / 阶段">research<br><span class="phase">阶段 1</span></td><td data-label="验收 / 状态">带版本和链接的证据；不能写<br><span class="status source">源码</span></td></tr><tr><td data-label="插件角色 / 来源"><strong>multimodal-looker</strong><br><span class="muted">multimodal-looker (OC)</span></td><td data-label="V2 模式 / 模型"><span class="mono">subagent</span><br>GPT-5.6 Sol low / vision</td><td data-label="工具 / 权限">仅附件读取；不能 spawn</td><td data-label="Prompt">解释图片、PDF、图表，只返回所需信息</td><td data-label="工作流 / 阶段">research, review<br><span class="phase">阶段 2</span></td><td data-label="验收 / 状态">分析附件；不重新加载路径；不 spawn<br><span class="status source">源码</span></td></tr><tr><td data-label="插件角色 / 来源"><strong>code-reviewer</strong><br><span class="muted">Native code-reviewer</span></td><td data-label="V2 模式 / 模型"><span class="mono">subagent</span><br>unspecified-high</td><td data-label="工具 / 权限">read/grep/glob/shell + write report; 不改产品代码</td><td data-label="Prompt">skeptical but fair；正确性、范围、测试、slop</td><td data-label="工作流 / 阶段">review<br><span class="phase">阶段 2</span></td><td data-label="验收 / 状态">写评审报告；不改产品代码；CLEAR/WATCH/BLOCK<br><span class="status source">源码</span></td></tr><tr><td data-label="插件角色 / 来源"><strong>qa-executor</strong><br><span class="muted">Native qa-executor</span></td><td data-label="V2 模式 / 模型"><span class="mono">subagent</span><br>deep-low / unspecified-low</td><td data-label="工具 / 权限">read/shell/write report; 真实 surface</td><td data-label="Prompt">真实场景 QA，每个 PASS 指向 artifact</td><td data-label="工作流 / 阶段">review<br><span class="phase">阶段 3</span></td><td data-label="验收 / 状态">手工 QA 矩阵；每个 PASS 有非空 artifact<br><span class="status source">源码</span></td></tr><tr><td data-label="插件角色 / 来源"><strong>gate-reviewer</strong><br><span class="muted">Native gate-reviewer</span></td><td data-label="V2 模式 / 模型"><span class="mono">subagent</span><br>deep-high / unspecified-high</td><td data-label="工具 / 权限">read/shell/write report; 只读产品</td><td data-label="Prompt">最终门，复现成功声明，APPROVE/REJECT</td><td data-label="工作流 / 阶段">review<br><span class="phase">阶段 3</span></td><td data-label="验收 / 状态">复现关键声明；拒绝时给 criterion id<br><span class="status source">源码</span></td></tr><tr><td data-label="插件角色 / 来源"><strong>docs</strong><br><span class="muted">新增</span></td><td data-label="V2 模式 / 模型"><span class="mono">subagent 或 writing category + executor</span><br>writing category</td><td data-label="工具 / 权限">read/write docs; 可选 build</td><td data-label="Prompt">README、变更说明、文档站</td><td data-label="工作流 / 阶段">docs<br><span class="phase">阶段 3</span></td><td data-label="验收 / 状态">文档构建通过；不涉及产品代码<br><span class="status gap">缺口</span></td></tr></tbody>
+</table>
+</div>
+  <h3>Category</h3>
+  
+<div class="table-wrap">
+<table class="matrix fit">
+<colgroup><col style="width:20%"><col style="width:20%"><col style="width:22%"><col style="width:16%"><col style="width:22%"></colgroup>
+<thead><tr><th scope="col">Category / 模型链</th><th scope="col">链 / 门控</th><th scope="col">Prompt 增量</th><th scope="col">工具</th><th scope="col">门控 / 验收</th></tr></thead>
+<tbody><tr><td data-label="Category / 模型链"><strong>quick</strong><br>GPT-6 Luna Fast low</td><td data-label="链 / 门控">长 fallback<br>low<br><span class="phase">阶段 1</span></td><td data-label="Prompt 增量">最小开销，直接结果</td><td data-label="工具">工作集最小</td><td data-label="门控 / 验收">不适合开放式/跨模块<br>单文件小改，返回证据</td></tr><tr><td data-label="Category / 模型链"><strong>visual-engineering</strong><br>Gemini 4 Argon low</td><td data-label="链 / 门控">fallback<br>low<br><span class="phase">阶段 2</span></td><td data-label="Prompt 增量">设计系统优先，读 5-10 个现有组件，禁止硬编码</td><td data-label="工具">read/edit/execute + 浏览器</td><td data-label="门控 / 验收">UI 任务<br>桌面和移动宽度截图通过</td></tr><tr><td data-label="Category / 模型链"><strong>artistry</strong><br>Fable 5.2 max</td><td data-label="链 / 门控">fallback<br>max<br><span class="phase">阶段 3</span></td><td data-label="Prompt 增量">多方向发散，novelty 与 coherence 取舍</td><td data-label="工具">工作集</td><td data-label="门控 / 验收">高创意任务<br>至少两个方向与取舍理由</td></tr><tr><td data-label="Category / 模型链"><strong>deep-low</strong><br>GPT-6.2 Sol medium</td><td data-label="链 / 门控">精确门控<br>medium<br><span class="phase">阶段 1</span></td><td data-label="Prompt 增量">一个目标一个交付物，修因不修表</td><td data-label="工具">工作集</td><td data-label="门控 / 验收">requiresModel + fallback<br>根因修复，测试通过</td></tr><tr><td data-label="Category / 模型链"><strong>deep-high</strong><br>GPT-6.2 Astra high</td><td data-label="链 / 门控">精确门控<br>high<br><span class="phase">阶段 2</span></td><td data-label="Prompt 增量">中心决策无法只靠证据判定，读所有相关文件</td><td data-label="工具">工作集</td><td data-label="门控 / 验收">requiresModel + fallback<br>跨包/契约变更通过验证</td></tr><tr><td data-label="Category / 模型链"><strong>ultrabrain</strong><br>GPT-6.2 Astra max</td><td data-label="链 / 门控">精确门控<br>max<br><span class="phase">阶段 2</span></td><td data-label="Prompt 增量">逻辑密集，结论要自我反驳，给一个推荐</td><td data-label="工具">工作集</td><td data-label="门控 / 验收">requiresModel + fallback<br>结论有反例和证据</td></tr><tr><td data-label="Category / 模型链"><strong>unspecified-low</strong><br>Sonnet 5.5 medium</td><td data-label="链 / 门控">长 fallback<br>medium<br><span class="phase">阶段 1</span></td><td data-label="Prompt 增量">短增量，靠模型核心和调用方提示</td><td data-label="工具">工作集</td><td data-label="门控 / 验收">无专门分类<br>少量文件改动</td></tr><tr><td data-label="Category / 模型链"><strong>unspecified-high</strong><br>Opus 5.5 medium</td><td data-label="链 / 门控">fallback<br>medium<br><span class="phase">阶段 2</span></td><td data-label="Prompt 增量">跨系统广度，调查所有调用方、测试、文档、CI</td><td data-label="工具">工作集</td><td data-label="门控 / 验收">无专门分类<br>覆盖所有可观察 surface</td></tr><tr><td data-label="Category / 模型链"><strong>writing</strong><br>Gemini 4 Argon low</td><td data-label="链 / 门控">fallback<br>low<br><span class="phase">阶段 2</span></td><td data-label="Prompt 增量">读者、起草、润色，反 AI slop</td><td data-label="工具">read/write</td><td data-label="门控 / 验收">写作任务<br>文风检查通过</td></tr><tr><td data-label="Category / 模型链"><strong>architect</strong><br>Fable 5.2 xhigh</td><td data-label="链 / 门控">Native 独有<br>xhigh<br><span class="phase">阶段 2</span></td><td data-label="Prompt 增量">系统设计，至少两个方案与权衡</td><td data-label="工具">工作集</td><td data-label="门控 / 验收">大图景 lane<br>方案对比与推荐</td></tr></tbody>
+</table>
+</div>
+  <h3>工作流</h3>
+  
+<div class="table-wrap">
+<table class="matrix fit">
+<colgroup><col style="width:13%"><col style="width:18%"><col style="width:20%"><col style="width:29%"><col style="width:8%"><col style="width:12%"></colgroup>
+<thead><tr><th scope="col">工作流</th><th scope="col">触发</th><th scope="col">拥有者</th><th scope="col">V2 原语</th><th scope="col">阶段</th><th scope="col">验收</th></tr></thead>
+<tbody><tr><td data-label="工作流"><strong>plan</strong></td><td data-label="触发">/plan 或 plan agent</td><td data-label="拥有者">main + planner + plan-consultant + plan-reviewer</td><td data-label="V2 原语">agent.transform, session.context, permissions, child sessions, storage</td><td data-label="阶段"><span class="phase">1</span></td><td data-label="验收">计划文件只写 .omo/plans，plan gate 生效</td></tr><tr><td data-label="工作流"><strong>execute</strong></td><td data-label="触发">/execute 或 ulw-execute</td><td data-label="拥有者">todo-runner + executor</td><td data-label="V2 原语">subagent, background-result, storage, worktree</td><td data-label="阶段"><span class="phase">2</span></td><td data-label="验收">分波执行、勾选、Final Wave</td></tr><tr><td data-label="工作流"><strong>goal</strong></td><td data-label="触发">/goal</td><td data-label="拥有者">main + goal plugin</td><td data-label="V2 原语">experimental.idle, session.generate, storage, synthetic</td><td data-label="阶段"><span class="phase">1</span></td><td data-label="验收">目标完成/暂停/恢复可观察</td></tr><tr><td data-label="工作流"><strong>team</strong></td><td data-label="触发">team 关键字或工具</td><td data-label="拥有者">lead + members</td><td data-label="V2 原语">child sessions, storage, rpc, event</td><td data-label="阶段"><span class="phase">3</span></td><td data-label="验收">成员生命周期、邮箱、关闭握手</td></tr><tr><td data-label="工作流"><strong>dag</strong></td><td data-label="触发">mass-ulw</td><td data-label="拥有者">workflow engine</td><td data-label="V2 原语">sessions, storage, event, worktree</td><td data-label="阶段"><span class="phase">3</span></td><td data-label="验收">WAL、checkpoint、依赖前沿、暂停恢复</td></tr><tr><td data-label="工作流"><strong>research</strong></td><td data-label="触发">ulw-research</td><td data-label="拥有者">team + explore + librarian</td><td data-label="V2 原语">sessions, storage, artifacts</td><td data-label="阶段"><span class="phase">3</span></td><td data-label="验收">引用与证据账本</td></tr><tr><td data-label="工作流"><strong>review</strong></td><td data-label="触发">review-work / gate</td><td data-label="拥有者">code-reviewer + qa-executor + gate-reviewer</td><td data-label="V2 原语">child sessions, artifacts, storage</td><td data-label="阶段"><span class="phase">2</span></td><td data-label="验收">报告、artifact、APPROVE/REJECT</td></tr><tr><td data-label="工作流"><strong>handoff</strong></td><td data-label="触发">/handoff</td><td data-label="拥有者">main</td><td data-label="V2 原语">session.fork, synthetic, storage</td><td data-label="阶段"><span class="phase">3</span></td><td data-label="验收">跨会话交接可恢复</td></tr><tr><td data-label="工作流"><strong>stop-continuation</strong></td><td data-label="触发">/stop-continuation</td><td data-label="拥有者">main</td><td data-label="V2 原语">storage, experimental.idle</td><td data-label="阶段"><span class="phase">2</span></td><td data-label="验收">停止后不再自动继续</td></tr><tr><td data-label="工作流"><strong>quick</strong></td><td data-label="触发">直接任务或 quick category</td><td data-label="拥有者">main 或 executor</td><td data-label="V2 原语">agent.transform, permissions</td><td data-label="阶段"><span class="phase">1</span></td><td data-label="验收">单文件小改，不进入完整计划</td></tr></tbody>
+</table>
+</div>
+  <div class="callout">
+    <p><strong>两个必须写进正式设计的解析规则</strong>：agent 和 category 同时给模型时，category 的模型链优先，agent 的 model 作为链尾；工具以 agent 的 permissions 为硬边界，category 的 tools 只能收窄，不能放宽。只给 category 时落到通用 executor，不落到 main。</p>
+  </div>
+</section>
+
+<section id="corrections" aria-labelledby="corrections-title">
+  <h2 id="corrections-title"><span class="num">06</span>设计评审要改的地方</h2>
+  <p>上一份设计评审的方向不用改，但下面十处要按 V2 事实修正。每条都给出“为什么”和“怎么改”，正式设计可以直接照此落笔。</p>
+  
+<div class="table-wrap">
+<table class="matrix fit">
+<colgroup><col style="width:22%"><col style="width:30%"><col style="width:28%"><col style="width:20%"></colgroup>
+<thead><tr><th scope="col">设计评审里的问题</th><th scope="col">为什么</th><th scope="col">怎么改</th><th scope="col">落地</th></tr></thead>
+<tbody><tr><td data-label="设计评审里的问题">§4 不是 parity 矩阵</td><td data-label="为什么">第 4 节只有 roster，真正的矩阵在 §9</td><td data-label="怎么改">本页已给 parity matrix v0；正式设计直接用它做验收基线</td><td data-label="落地">把 §4 改名 roster，矩阵单独成节</td></tr><tr><td data-label="设计评审里的问题">Category 的工具归属自相矛盾</td><td data-label="为什么">正文说 category 只决定模型/增量，字段表又有 tools；agent 和 category 同时给工具时谁优先没写</td><td data-label="怎么改">权限是硬边界，context 是请求级呈现；Code Mode 会扩大工具可达面</td><td data-label="落地">写字段解析表和冲突规则；工具策略以 permissions 为准</td></tr><tr><td data-label="设计评审里的问题">计划文件归属矛盾</td><td data-label="为什么">roster 说 planner 写计划，§6 说 main 拥有计划</td><td data-label="怎么改">plan gate 和写权限都依赖这个</td><td data-label="落地">planner 写草案/分析，main 组装并拥有最终计划，plan-reviewer 评审最终稿</td></tr><tr><td data-label="设计评审里的问题">阶段 1 并行写入没有隔离</td><td data-label="为什么">§6 默认并行，§5 把隔离放阶段 2</td><td data-label="怎么改">没有 worktree，文件冲突无法只靠命名依赖避免</td><td data-label="落地">阶段 1 限制只读并行，或加最小 worktree/写锁</td></tr><tr><td data-label="设计评审里的问题">plan mode 与 plan gate 阶段错位</td><td data-label="为什么">plan mode 在阶段 1，plan gate 在阶段 2</td><td data-label="怎么改">plan-consultant/plan-reviewer 可能被提前 spawn</td><td data-label="落地">最小 gate 进阶段 1，或两个角色晚点暴露</td></tr><tr><td data-label="设计评审里的问题">“只读验证”和“plan 禁 bash”太粗</td><td data-label="为什么">main 要跑诊断/构建/测试；plan 完全禁 bash 又看不到 git 历史</td><td data-label="怎么改">边界不可执行</td><td data-label="落地">定义只读命令白名单和写入审批；plan 允许只读 shell，不允许写入</td></tr><tr><td data-label="设计评审里的问题">todo-runner/deep-executor 的嵌套</td><td data-label="为什么">V2 默认 <code>experimental.subagent_depth=1</code>，子 agent 不能再 spawn</td><td data-label="怎么改">todo-runner 要分波调度 executor，deep-executor 可能要委派</td><td data-label="落地">把 depth 设为 2，或把 todo-runner 做成 primary；在矩阵里写清</td></tr><tr><td data-label="设计评审里的问题">跨 provider 模型链</td><td data-label="为什么">model.resolve 只允许同 provider；agent 只有一个 model</td><td data-label="怎么改">category 的 fallback 链需要跨 provider</td><td data-label="落地">在 spawn 前解析模型链；请求中只做同 provider 覆盖</td></tr><tr><td data-label="设计评审里的问题">任务底座被当成要重写</td><td data-label="为什么">V2 已有 child session、Job、background-result、worktree、storage</td><td data-label="怎么改">重复造引擎会引入双重状态和恢复不一致</td><td data-label="落地">插件只做薄包装：task 工具 + 状态索引 + 证据合同</td></tr><tr><td data-label="设计评审里的问题">正式设计缺章节</td><td data-label="为什么">非目标、约束、成功标准、安全、配置、命令、压缩、分发、测试</td><td data-label="怎么改">这些不是润色项</td><td data-label="落地">写进正式设计目录，见 §8</td></tr></tbody>
+</table>
+</div>
+</section>
+
+<section id="decisions" aria-labelledby="decisions-title">
+  <h2 id="decisions-title"><span class="num">07</span>决策记录</h2>
+  <p>对齐基准按并集处理，这已经由你定下；“按能力而不是名字”是本文的展开方式。plan 硬度、main 模型、quick 路径、配置面、docs 角色这五项需要你拍板；实现顺序和 fork/reuse 是本文的建议。默认值已经写成推荐，若不改，正式设计按推荐走。</p>
+  
+<div class="table-wrap">
+<table class="matrix fit">
+<colgroup><col style="width:15%"><col style="width:45%"><col style="width:32%"><col style="width:8%"></colgroup>
+<thead><tr><th scope="col">决策</th><th scope="col">推荐</th><th scope="col">理由</th><th scope="col">性质</th></tr></thead>
+<tbody><tr><td data-label="决策">对齐基准</td><td data-label="推荐">Native 7 + OpenCode 11 并集，按能力而不是名字；去重合并后 14 个 workforce 角色 + plan 入口 + docs，共 16 行</td><td data-label="理由">你已明确不接受精简版；矩阵已按能力展开</td><td data-label="性质"><span class="decision">已定方向</span></td></tr><tr><td data-label="决策">plan 硬度</td><td data-label="推荐">多步任务先计划，计划模式 sticky，显式退出；小任务走对话/quick</td><td data-label="理由">与 OmO 的 Prometheus 和 Sisyphus 都兼容；避免计划税</td><td data-label="性质"><span class="decision">待拍板</span></td></tr><tr><td data-label="决策">main 模型</td><td data-label="推荐">判断力优先；执行、探索、quick 用快模型</td><td data-label="理由">main 的核心工作是意图、委派、验证、综合</td><td data-label="性质"><span class="decision">待拍板</span></td></tr><tr><td data-label="决策">quick 路径</td><td data-label="推荐">单文件、位置明确、低风险由 main 直接做；小多步走 quick category</td><td data-label="理由">降低委派税，同时保留审计</td><td data-label="性质"><span class="decision">待拍板</span></td></tr><tr><td data-label="决策">配置面</td><td data-label="推荐">用 <code>plugins</code> 的 options + 独立 <code>omo-v2.jsonc</code>；不新增顶层 <code>[opencode-v2]</code></td><td data-label="理由">V2 配置 schema 是 plugins/agents；V1 配置会自动归一化</td><td data-label="性质"><span class="decision">待拍板</span></td></tr><tr><td data-label="决策">docs 角色</td><td data-label="推荐">先 writing category + executor；只有出现独立文档工作流再升 subagent</td><td data-label="理由">避免 roster 膨胀；能力仍保留在矩阵里</td><td data-label="性质"><span class="decision">待拍板</span></td></tr><tr><td data-label="决策">实现顺序</td><td data-label="推荐">walking skeleton：插件加载、registry、task 包装、prompt、权限、证据；然后 plan gate、worktree、observability；最后 team/DAG/memory</td><td data-label="理由">先证明端到端，再扩能力；阶段是顺序不是删能力</td><td data-label="性质"><span class="decision">建议</span></td></tr><tr><td data-label="决策">fork/reuse</td><td data-label="推荐">选 B，兄弟包薄适配；fork 只做参考</td><td data-label="理由">V2 宿主原语足够；全量 fork 维护成本高</td><td data-label="性质"><span class="decision">建议</span></td></tr></tbody>
+</table>
+</div>
+</section>
+
+<section id="risks" aria-labelledby="risks-title">
+  <h2 id="risks-title"><span class="num">08</span>风险与下一步</h2>
+  
+<div class="table-wrap">
+<table class="matrix fit">
+<colgroup><col style="width:18%"><col style="width:40%"><col style="width:34%"><col style="width:8%"></colgroup>
+<thead><tr><th scope="col">风险</th><th scope="col">事实</th><th scope="col">缓解</th><th scope="col">级别</th></tr></thead>
+<tbody><tr><td data-label="风险">实验性 API</td><td data-label="事实">experimental.idle、experimental.model.resolve、worktree 等可能变</td><td data-label="缓解">把实验 API 包在适配层；pin 2.4.2；升级前跑 parity matrix</td><td data-label="级别"><span class="risk 高">高</span></td></tr><tr><td data-label="风险">上游漂移</td><td data-label="事实">OmO 5.1.84→5.1.87 只用了一天；V2 2.0.20→2.4.2 两个月</td><td data-label="缓解">薄适配 + 共享包；不要把 fork 当长期主线</td><td data-label="级别"><span class="risk 高">高</span></td></tr><tr><td data-label="风险">许可证</td><td data-label="事实">OmO 是 Sustainable Use License，个人/非商业可用，分发需免费并保留声明</td><td data-label="缓解">个人自用没问题；如果要发布，先读 LICENSE.md</td><td data-label="级别"><span class="risk 中">中</span></td></tr><tr><td data-label="风险">plan 模式 shell</td><td data-label="事实">V2 内置 plan 不禁 shell；Code Mode 也可能写文件</td><td data-label="缓解">shell 白名单 + edit 权限 + tool guard 三层</td><td data-label="级别"><span class="risk 高">高</span></td></tr><tr><td data-label="风险">嵌套深度</td><td data-label="事实">默认 subagent_depth=1</td><td data-label="缓解">todo-runner/deep-executor 需要 2，或改成 primary</td><td data-label="级别"><span class="risk 中">中</span></td></tr><tr><td data-label="风险">跨 provider fallback</td><td data-label="事实">请求中只能同 provider</td><td data-label="缓解">spawn 前解析链；失败时新开 child session</td><td data-label="级别"><span class="risk 中">中</span></td></tr><tr><td data-label="风险">后台结果只有最后回复</td><td data-label="事实">background-result 发送子会话最后一条 assistant 文本</td><td data-label="缓解">要求子 agent 把证据写进最后回复或 artifact</td><td data-label="级别"><span class="risk 中">中</span></td></tr><tr><td data-label="风险">idle 不覆盖所有终止</td><td data-label="事实">interrupt/failure/manual compaction 不触发 idle</td><td data-label="缓解">续跑要监听 execution 事件并处理失败/中断</td><td data-label="级别"><span class="risk 中">中</span></td></tr><tr><td data-label="风险">worktree 与 child session</td><td data-label="事实">subagent 默认在父 location；worktree 是单独 API</td><td data-label="缓解">需要 spike 验证 move/child 组合</td><td data-label="级别"><span class="risk 中">中</span></td></tr><tr><td data-label="风险">安全与信任</td><td data-label="事实">prompt injection、MCP、browser、computer use、memory</td><td data-label="缓解">写威胁模型；权限 deny 优先；secrets 不进 memory</td><td data-label="级别"><span class="risk 高">高</span></td></tr></tbody>
+</table>
+</div>
+  <h3>下一步</h3>
+  <ol>
+    <li><strong>拍板三件事</strong>：plan 是 primary 还是 mode；todo-runner 是 subagent（depth 2）还是 primary；fork/reuse 选 A、B 还是 C。</li>
+    <li><strong>补一轮小 spike</strong>：worktree + child session、取消/重启恢复、plan shell 守卫、permission ask 路径。半天到一天。</li>
+    <li><strong>写正式设计</strong>：目标/非目标/约束/成功标准；宿主能力矩阵；总体架构；parity matrix；路由解析；prompt 拼装；工具与安全；任务引擎契约；配置/分发/迁移；UX/命令；阶段/验收/风险。</li>
+    <li><strong>先做 walking skeleton</strong>：插件加载、agent/category registry、task 包装、prompt 层、权限、证据合同。端到端跑通后再加 plan gate、worktree、observability，最后 team/DAG/memory。</li>
+  </ol>
+  <div class="callout">
+    <p><strong>停止条件</strong>：如果 V2 的 <code>experimental.idle</code> 或 <code>experimental.model.resolve</code> 在升级后改名，只改适配层，不改上层设计。把这两个 hook 当成实验接口，pin 版本，升级前跑 parity matrix。</p>
+  </div>
+</section>
+
+<section id="sources" aria-labelledby="sources-title">
+  <h2 id="sources-title"><span class="num">09</span>来源与方法</h2>
+  <p>方法：固定 OpenCode v2.4.2 源码，逐文件阅读插件 API、session、agent、permission、job、subagent、plan、goal、memory；在隔离 harness 里加载本地插件并跑真实模型；把 OmO 的 agent/category 事实映射成 parity matrix。不是性能评测，也不是产品评测。</p>
+  <p>边界：模型名和版本来自 2026-11-28 的第一份报告；V2 源码固定到 <code>fc31a48</code>；spike 只覆盖一个本地插件和几次真实模型调用；没有跑 worktree、崩溃恢复、命令/技能/MCP。源码审计不等于运行时保证。</p>
+  <ul class="sources"><li><span>OpenCode v2.4.2 插件 Context 与 Plugin.define</span><a href="https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/plugin/src/promise/plugin.ts" target="_blank" rel="noreferrer">https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/plugin/src/promise/plugin.ts</a></li><li><span>Session hooks 与 SessionContext</span><a href="https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/plugin/src/promise/session.ts" target="_blank" rel="noreferrer">https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/plugin/src/promise/session.ts</a></li><li><span>Tool transform/hooks</span><a href="https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/plugin/src/promise/tool.ts" target="_blank" rel="noreferrer">https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/plugin/src/promise/tool.ts</a></li><li><span>Agent schema</span><a href="https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/schema/src/agent.ts" target="_blank" rel="noreferrer">https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/schema/src/agent.ts</a></li><li><span>Session create input</span><a href="https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/client/src/effect/api/api.ts" target="_blank" rel="noreferrer">https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/client/src/effect/api/api.ts</a></li><li><span>Built-in subagent tool</span><a href="https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/core/src/tool/plugin/subagent.ts" target="_blank" rel="noreferrer">https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/core/src/tool/plugin/subagent.ts</a></li><li><span>Subagent completion notice</span><a href="https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/core/src/session/subagent-completion.ts" target="_blank" rel="noreferrer">https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/core/src/session/subagent-completion.ts</a></li><li><span>Job persistence</span><a href="https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/core/src/job.ts" target="_blank" rel="noreferrer">https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/core/src/job.ts</a></li><li><span>Permission policy</span><a href="https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/core/src/permission/policy.ts" target="_blank" rel="noreferrer">https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/core/src/permission/policy.ts</a></li><li><span>Built-in plan</span><a href="https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/core/src/plugin/plan.ts" target="_blank" rel="noreferrer">https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/core/src/plugin/plan.ts</a></li><li><span>Built-in goal</span><a href="https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/core/src/plugin/goal.ts" target="_blank" rel="noreferrer">https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/core/src/plugin/goal.ts</a></li><li><span>Home memory</span><a href="https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/core/src/plugin/home-memory.ts" target="_blank" rel="noreferrer">https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/core/src/plugin/home-memory.ts</a></li><li><span>Plugin module loader</span><a href="https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/core/src/plugin/module.ts" target="_blank" rel="noreferrer">https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/packages/core/src/plugin/module.ts</a></li><li><span>OmO dev package.json</span><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/0fb043dd/package.json" target="_blank" rel="noreferrer">https://github.com/code-yeongyu/oh-my-openagent/blob/0fb043dd/package.json</a></li><li><span>OmO V2 stub</span><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/0fb043dd/packages/omo-opencode/src/opencode-v2/server-entry.ts" target="_blank" rel="noreferrer">https://github.com/code-yeongyu/oh-my-openagent/blob/0fb043dd/packages/omo-opencode/src/opencode-v2/server-entry.ts</a></li><li><span>PR #9391 scaffold</span><a href="https://github.com/code-yeongyu/oh-my-openagent/pull/9391" target="_blank" rel="noreferrer">https://github.com/code-yeongyu/oh-my-openagent/pull/9391</a></li><li><span>PR #9094 partial port</span><a href="https://github.com/code-yeongyu/oh-my-openagent/pull/9094" target="_blank" rel="noreferrer">https://github.com/code-yeongyu/oh-my-openagent/pull/9094</a></li><li><span>Issue #9389 complete fork</span><a href="https://github.com/code-yeongyu/oh-my-openagent/issues/9389" target="_blank" rel="noreferrer">https://github.com/code-yeongyu/oh-my-openagent/issues/9389</a></li><li><span>fazulfi/omo-v2 port/v2</span><a href="https://github.com/fazulfi/omo-v2/tree/port/v2" target="_blank" rel="noreferrer">https://github.com/fazulfi/omo-v2/tree/port/v2</a></li><li><span>OmO LICENSE.md</span><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/dev/LICENSE.md" target="_blank" rel="noreferrer">https://github.com/code-yeongyu/oh-my-openagent/blob/dev/LICENSE.md</a></li></ul>
+</section>
+</main>
+
+<footer>
+  <p>预设计研究，2026-11-29。锚点：OpenCode v2.4.2 <code>fc31a48</code>，OmO dev <code>0fb043dd</code>，fazulfi/omo-v2 <code>port/v2</code> <code>8907576</code>。页面不含性能数据。</p>
+</footer>
+</div>
+</body>
+</html>
