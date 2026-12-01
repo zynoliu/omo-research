@@ -69,6 +69,31 @@ Phase 3 已完成 WriteScope、Memory、DAG 三个子系统；Team 和 TUI 按 s
 | 真实 SIGKILL | PASS | `dag/real-host/sigkill-recovery.json`：reattach 同 task，无重复 A，cancel/retry completed |
 | 控制面 | PASS | `.omo/scopes`、`.omo/dag`、`.omo/memory` 加入 deny；单元和真实 host 证据 |
 
+## P2 遗留项
+
+Phase 2 结论为 PASS，但以下遗留项带入 Phase 3，收尾时确认如下：
+
+| P2 遗留项 | 状态 | 说明 |
+|---|---|---|
+| 最终 merge receipt 是 `registerTools` 直接 handler 证据，不是 host tool dispatch | 保留 | session、git worktree、receipt、五门、replay、merge 都是真实执行；Phase 3 DAG 已用真实 host tool dispatch 覆盖 `dag_start`，不把 P2 merge 改写成 dispatch |
+| QA 模型对话因 provider 配额未复跑 | 保留 | `qa_browser` 有宿主工具面和 WebKit handler 证据，但没有模型自发调用；Phase 3 真实验收改用可用 free 模型 |
+| roles-presence 模型对话因配额失败 | 保留 | 角色 presence 沿用先前真实运行，不替代角色工具面证据 |
+| `final-merge-receipt/error.txt` 是旧失败尝试 | 保留 | 以 `result.json` 为准；不要用旧 error.txt 反推当前失败 |
+| P2 证据目录在 `.omo/`，被 gitignore | 保留 | Phase 2 报告和 handoff 是提交内摘要；Phase 3 把设计、memory/DAG 报告复制到 `packages/omo-v2/docs/phase3/` |
+| Phase 2 的批准、控制面、权限、ledger、worktree、gate、recovery 边界 | 未回退 | Phase 3 全量 230 pass；P2 相关测试保持 |
+
+## 真实 host 证据
+
+| 场景 | 结果 | 证据 |
+|---|---|---|
+| Memory create/search/read | commit、receipt、命中、读取 | `memory/real-host/memory-acceptance.json` |
+| 第二 session 召回 | 第二个 main session 命中 | `memory/real-host/second-session-context.json` |
+| 真实 reflection | merged commit `d47ebd9`，scope closed | `memory/real-host/reflection-run.json` |
+| prompt 不落盘 | marker 不在 repo/run | `memory/real-host/second-session-and-reflection.json` |
+| DAG dag_start/admission | run completed，scope closed，唯一 task 2 | `dag/real-host/dag-acceptance.json`、`verification.json` |
+| worktree guard/shell | inside 成功，escape `E_WRITE_SCOPE_PATH`，cat/bun/mkdir `E_SHELL_POLICY` | `dag/real-host/dag-run-result.json` |
+| 真实 SIGKILL | A 复用、B reattach 同 task、无重复 A；cancel/retry completed | `dag/real-host/sigkill-recovery.json` |
+
 ## 与 1.1 的差异
 
 - 1.1 的 Team/TUI 计划视图不再是 Phase 3 验收项，统一推迟到 Phase 4。
@@ -94,8 +119,10 @@ Phase 3 已完成 WriteScope、Memory、DAG 三个子系统；Team 和 TUI 按 s
 ## 下一步
 
 1. P3.4 docs 独立 agent：只在 writing category 加 executor 不足时新增；docs 只写文档路径。
-2. P3.5 全量回归和 Phase 3 最终收口，补齐真实 SIGKILL、facts/reflection 自动触发和用户 store 的真实宿主证据。
+2. 可选补证：facts 自动触发的真实会话、用户 memory store 真实写入、judge 模式、dream 合并/删除策略；在 `docs/smoke-test.md` 增加 DAG/memory 章节。
 3. Phase 4 Team 和 TUI 视图。
+
+P3.1/P3.2/P3.3 已验收，不再修改代码；后续只做 P3.4、可选补证和 Phase 4。
 
 ## 证据目录
 
