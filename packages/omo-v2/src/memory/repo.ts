@@ -50,13 +50,12 @@ export function readStores(deps: MemoryDeps): MemoryStore[] {
 export function writeStore(deps: MemoryDeps, scope: MemoryScope | undefined): MemoryStore {
   if (!deps.config.memory.enabled) fail("E_MEMORY_DISABLED", "memory is disabled; enable memory.enabled first")
   if (deps.config.memory.scope === "none") fail("E_MEMORY_DISABLED", "memory.scope is none")
+  if (scope === "none") fail("E_MEMORY_DISABLED", "scope none cannot be written")
   const stores = memoryStores(deps)
-  const requested = scope && scope !== "both" ? scope : scope === "both" ? "project" : "project"
-  if (requested === "user" && !stores.some((store) => store.scope === "user"))
-    fail("E_MEMORY_DISABLED", "the user memory store is not enabled")
-  if (requested === "project" && !stores.some((store) => store.scope === "project"))
-    fail("E_MEMORY_DISABLED", "the project memory store is not enabled")
-  return stores.find((store) => store.scope === requested) as MemoryStore
+  const requested = scope === "user" ? "user" : "project"
+  const store = stores.find((candidate) => candidate.scope === requested)
+  if (!store) fail("E_MEMORY_DISABLED", `the ${requested} memory store is not enabled`)
+  return store
 }
 
 export function validateMemoryPath(path: string): string {
@@ -104,7 +103,10 @@ async function gitOrFail(repo: string, args: string[], operation: string): Promi
 }
 
 export async function ensureRepo(deps: MemoryDeps, store: MemoryStore): Promise<{ created: boolean }> {
-  if (existsSync(join(store.repo, ".git"))) return { created: false }
+  if (existsSync(join(store.repo, ".git"))) {
+    ensureRepoExcludes(store.repo)
+    return { created: false }
+  }
   mkdirSync(store.repo, { recursive: true, mode: 0o700 })
   chmodSync(store.root, 0o700)
   await gitOrFail(store.repo, ["init", "-b", "main"], "memory repo init")
@@ -116,11 +118,27 @@ export async function ensureRepo(deps: MemoryDeps, store: MemoryStore): Promise<
   )
   await gitOrFail(store.repo, ["add", ".gitignore", "README.md"], "memory repo add")
   await gitOrFail(store.repo, ["commit", "-m", "memory: initialize store"], "memory repo commit")
+  ensureRepoExcludes(store.repo)
   const remotes = (await git(store.repo, ["remote"])).stdout.trim()
   if (remotes) fail("E_MEMORY_GIT", "memory repos must not configure a remote")
   if (store.scope === "project") await ensureProjectIgnored(deps.layout.project)
   deps.log.debug("memory.repo.init", { scope: store.scope, repo: store.repo })
   return { created: true }
+}
+
+function ensureRepoExcludes(repo: string): void {
+  const info = join(repo, ".git", "info")
+  if (!existsSync(info)) mkdirSync(info, { recursive: true, mode: 0o700 })
+  const path = join(info, "exclude")
+  const current = existsSync(path) ? readFileSync(path, "utf8") : ""
+  const lines = new Set(current.split("\n").map((line) => line.trim()).filter(Boolean))
+  let changed = false
+  for (const entry of [".omo/", "runtime/"]) {
+    if (lines.has(entry)) continue
+    lines.add(entry)
+    changed = true
+  }
+  if (changed) writeFileSync(path, `${[...lines].join("\n")}\n`, { mode: 0o600 })
 }
 
 async function ensureProjectIgnored(project: string): Promise<void> {

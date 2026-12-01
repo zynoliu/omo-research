@@ -136,6 +136,21 @@ describe("memory tool surface", () => {
         ),
       ),
     ).toBe("E_MEMORY_SECRET")
+    expect(
+      await codeOf(() =>
+        toolOf(state.tools, "memory").execute(
+          {
+            command: "create",
+            scope: "none",
+            reason: "none",
+            file_path: "reference/none.md",
+            description: "none",
+            file_text: "none\n",
+          },
+          { sessionID: "ses_main" },
+        ),
+      ),
+    ).toBe("E_MEMORY_DISABLED")
   })
 })
 
@@ -166,6 +181,28 @@ describe("auto recall", () => {
       { sessionID: "ses_main", text: "How do I run the bun test suite here?" },
     )
     expect(second).toBeUndefined()
+  })
+
+  test("auto recall works for Chinese prompts", async () => {
+    const state = setup()
+    await writeMemory(
+      { layout: state.layout, config: state.config, log: state.log },
+      {
+        reason: "seed chinese",
+        operation: {
+          command: "create",
+          path: "reference/projects/zh.md",
+          description: "项目测试命令是 bun test",
+          body: "在 packages/omo-v2 运行 bun test。\n",
+        },
+      },
+    )
+    const recalled = await autoRecall(
+      { layout: state.layout, config: state.config, log: state.log },
+      { sessionID: "ses_main", text: "项目用什么测试命令？" },
+    )
+    expect(recalled?.paths).toContain("reference/projects/zh.md")
+    expect(recalled?.block).toContain("<recalled-memory")
   })
 
   test("blocks second-person or imperative descriptions and command prompts", async () => {

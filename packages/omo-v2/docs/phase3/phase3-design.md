@@ -2603,7 +2603,9 @@ P3.3 按设计 B+ 落地，入口和存储全部在插件内，不引入第二�
 - `src/dag-admission.ts`、`src/write-scope.ts`、`src/task.ts`：写节点按 host worktree -> `kind: "dag"` scope -> child 顺序 admission；scope 失败节点和 run failed 且保留 worktree；retry 复用 active scope；读节点使用 `dagReadOnly`，不借用 plan gate，但 child permissions 和 tool hook 双重 deny edit，shell 固定 read-only。
 - 真实 host OpenCode 2.4.2 验收通过：main 模型真实调用 `dag_start`；写节点创建 host worktree 和 scope；`TaskRecord.writeScopeID`/worktree/child cwd 一致；worktree 内 `inside.txt` 写入成功，项目根无文件；`../project/escape.txt` 返回 `E_WRITE_SCOPE_PATH`；`pwd` 放行，`cat ../project/test.txt`、`bun run build`、`bun x left-pad`、`mkdir inside` 均返回 `E_SHELL_POLICY`；无 worktree 的写节点返回 `E_DAG_WRITE_SCOPE_REQUIRED`。
 - 真实 host 发现并修复：模型把 `definition` 作为 JSON 字符串传入，handler 现在接受对象或 JSON 字符串；host 创建 worktree 会重载插件，产生两个 scheduler 实例，已用 module-wide advance queue + `advance-<runID>` 文件锁串行化；第二个实例的 recovery 用 try-lock 跳过 live run，避免同步 busy-wait 阻塞第一个实例。
-- 未验证项：真实 SIGKILL 后的进程级恢复、跨机器调度、TUI 视图（Phase 4）。节点 completed 只表示执行完成，不是验证成功；main 仍需 ledger 和五道门。
+- 2026-12-01 复核修复：写节点 spawn 失败时保留 `writeScopeID`，retry 复用 active scope/worktree；cancelled 写节点 retry 检测 scope status/TTL/worktree，stale 时清 scope 并新建；`dag_send` 对终态 run 返回 `E_DAG_STATE`。
+- 2026-12-01 真实 SIGKILL：A completed 结果复用，B reattach 同 taskID，attached A 仍为 1；reattached child 未自行结束，cancel 后 retry B 到 completed。证据在 `phase3-evidence/dag/real-host/sigkill-*`。
+- 未验证项：跨机器调度、Team/TUI 视图（Phase 4）。节点 completed 只表示执行完成，不是验证成功；main 仍需 ledger 和五道门。
 
 ## 9. Memory 子系统
 
@@ -3335,7 +3337,9 @@ P3.2 按设计 B+ 落地，默认关闭、本地优先、无 remote、无遥测�
 - **reflection worktree 与 `createWriteScope` 的 seam**：memory runtime 先在 `<project>/.omo/memory/runtime/reflection/worktrees/<runID>.json` 注册 worktree，再用 `kind: "memory"` 创建 scope。`createWriteScope` 对 memory 不查 host worktree list，而是要求注册表 active、runID/nodeID 匹配、repo 是已启用的 memory store、worktree 由该 repo 的 `git worktree list` 确认且位于项目控制面之外。scope 仍绑定 run/parent/project/worktree/TTL/maxTasks；child permissions、tool hook、worktree-rooted shell guard 三层不变。
 - reflection：repo clean -> 创建 memory repo 的 git worktree -> 注册 -> memory scope -> 受限 child -> 校验 frontmatter/secret/read_only/路径 -> worktree commit -> memory-write 锁内 merge；冲突保留 worktree 并返回 `E_MEMORY_MERGE_CONFLICT`；成功后写 receipt、关闭 scope、清理 worktree。facts 只把脱敏摘要交给只读 child，落盘只含事实和 digest；dream 只写维护报告，不自动删除。
 - 真实 host OpenCode 2.4.2 验收：main 真实调用 `memory create`，git log 出现 `memory: remember the test command`，receipt 存在，`memory_search`/`memory_read` 命中；写 secret 返回 `E_MEMORY_SECRET` 且无文件。默认关闭的 DAG 环境工具面没有 memory 工具。
-- 未验证/限制：judge 模式未实现真实 judge，当前按 lexical 执行并记录 mode；facts/reflection 的自动触发未在真实 host 验证；用户 store 只在单元层验证；dream 不做自动合并/删除；真实 SIGKILL 恢复未验证。
+- 2026-12-01 复核修复：`scope=none` 和未启用 store 明确返回 `E_MEMORY_DISABLED`；reflection 所有失败路径统一由 `endReflection` revoke/close scope；真实 reflection 子实例的 controlRoot 是 memory repo，scope 创建后 mirror 到 `<memory repo>/.omo/scopes`，`.git/info/exclude` 忽略 `.omo/`，`writeScopeForSession` 绑定 `scope.projectRoot` 而不是实例 layout.project；中文自动召回改为 Unicode/CJK bigram。
+- 2026-12-01 真实 host 补证：第二个 main session 搜索命中；真实 `/reflect` merged commit `d47ebd9`，scope closed，worktree 清理；marker 不在 memory repo 和 reflection run，只存 promptDigest/promptPreview。
+- 未验证/限制：judge 模式未实现真实 judge，当前按 lexical 执行并记录 mode；facts 自动触发未在真实 host 跑完整会话；用户 store 只在单元层验证；dream 不做自动合并/删除；真实 SIGKILL 的 memory runtime 恢复未验证。
 
 ## 10. Docs 独立 agent
 

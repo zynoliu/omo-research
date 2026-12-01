@@ -24,6 +24,7 @@ import {
   type MemoryDeps,
   type MemoryStore,
 } from "./repo"
+import type { WriteScopeRecord } from "../types"
 import type { DreamRun, MemoryWriteReceipt, ReflectionRun, ReflectionTrigger } from "./types"
 
 export type ReflectionDeps = {
@@ -66,6 +67,12 @@ export function readReflectionRun(deps: ReflectionDeps, runID: string): Reflecti
 
 function writeRegistry(deps: ReflectionDeps, entry: MemoryWorktreeEntry): void {
   writeJsonAtomic(memoryWorktreeRegistryPath(deps.layout, entry.runID), entry)
+}
+
+function mirrorScope(store: MemoryStore, scope: WriteScopeRecord): void {
+  const dir = join(store.repo, ".omo", "scopes")
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  writeJsonAtomic(join(dir, `${scope.id}.json`), scope)
 }
 
 function updateRegistry(deps: ReflectionDeps, runID: string, status: MemoryWorktreeEntry["status"]): void {
@@ -176,6 +183,7 @@ export async function startReflection(
         reason: `memory reflection ${run.id}`,
       },
     )
+    mirrorScope(store, scope)
     run.writeScopeID = scope.id
     writeRun(deps, run)
     const record = await spawnTask(
@@ -304,53 +312,74 @@ function finishRun(deps: ReflectionDeps, run: ReflectionRun, status: ReflectionR
   writeRun(deps, updated)
 }
 
+async function endReflection(
+  deps: ReflectionDeps,
+  run: ReflectionRun,
+  status: ReflectionRun["status"],
+  outcome: ReflectionRun["outcome"],
+  error?: { code: string; message: string },
+  changedPaths?: string[],
+  extra: Partial<ReflectionRun> = {},
+): Promise<void> {
+  finishRun(deps, run, status, outcome, {
+    ...(error ? { error } : {}),
+    ...(changedPaths ? { changedPaths } : {}),
+    ...extra,
+  })
+  updateRegistry(deps, run.id, status === "conflict" ? "conflict" : status === "merged" ? "merged" : "abandoned")
+  if (!run.writeScopeID) return
+  const { revokeWriteScope, closeWriteScope } = await import("../write-scope")
+  try {
+    if (status === "failed")
+      revokeWriteScope(
+        { ctx: deps.ctx, layout: deps.layout, config: deps.config, log: deps.log },
+        run.writeScopeID,
+        `reflection ${run.id} failed`,
+      )
+    else
+      closeWriteScope(
+        { ctx: deps.ctx, layout: deps.layout, config: deps.config, log: deps.log },
+        run.writeScopeID,
+        `reflection ${run.id} ${status}`,
+      )
+  } catch {
+    // Scope may already be terminal.
+  }
+  const store = memoryStores(memoryDepsOf(deps)).find((candidate) => candidate.scope === run.scope)
+  if (!store) return
+  const { readWriteScope } = await import("../write-scope")
+  const record = readWriteScope(deps.layout, run.writeScopeID)
+  if (record) mirrorScope(store, record)
+}
+
 export async function finalizeReflection(deps: ReflectionDeps, runID: string): Promise<ReflectionRun | undefined> {
   const run = readReflectionRun(deps, runID)
   if (!run || (run.status !== "running" && run.status !== "pending")) return run
   const store = memoryStores(memoryDepsOf(deps)).find((candidate) => candidate.scope === run.scope)
   if (!store) {
-    finishRun(deps, run, "failed", "failed", { error: { code: "E_MEMORY_DISABLED", message: "memory store is no longer enabled" } })
+    await endReflection(deps, run, "failed", "failed", { code: "E_MEMORY_DISABLED", message: "memory store is no longer enabled" })
     return readReflectionRun(deps, runID)
   }
   const record = run.taskID ? deps.store.read(run.taskID) : undefined
   if (!record) {
-    finishRun(deps, run, "failed", "failed", { error: { code: "E_FAILED", message: "reflection task record is missing" } })
-    updateRegistry(deps, run.id, "abandoned")
+    await endReflection(deps, run, "failed", "failed", { code: "E_FAILED", message: "reflection task record is missing" })
     return readReflectionRun(deps, runID)
   }
   if (record.status === "spawning" || record.status === "running") return run
   if (record.status !== "waiting" || record.error) {
-    finishRun(deps, run, "failed", "failed", {
-      error: record.error
-        ? { code: record.error.code, message: record.error.message }
-        : { code: record.status === "cancelled" ? "E_CANCELLED" : "E_FAILED", message: `reflection child ended ${record.status}` },
-    })
-    updateRegistry(deps, run.id, "abandoned")
-    const { revokeWriteScope } = await import("../write-scope")
-    if (run.writeScopeID)
-      try {
-        revokeWriteScope({ ctx: deps.ctx, layout: deps.layout, config: deps.config, log: deps.log }, run.writeScopeID, `reflection ${run.id} ${record.status}`)
-      } catch {
-        // Scope may already be terminal.
-      }
+    await endReflection(deps, run, "failed", "failed", record.error
+      ? { code: record.error.code, message: record.error.message }
+      : { code: record.status === "cancelled" ? "E_CANCELLED" : "E_FAILED", message: `reflection child ended ${record.status}` })
     return readReflectionRun(deps, runID)
   }
   const worktree = run.worktree
   if (!worktree) {
-    finishRun(deps, run, "failed", "failed", { error: { code: "E_FAILED", message: "reflection has no worktree" } })
+    await endReflection(deps, run, "failed", "failed", { code: "E_FAILED", message: "reflection has no worktree" })
     return readReflectionRun(deps, runID)
   }
   const paths = await changedPaths(worktree)
   if (paths.length === 0) {
-    finishRun(deps, run, "merged", "no_changes")
-    updateRegistry(deps, run.id, "merged")
-    const { closeWriteScope } = await import("../write-scope")
-    if (run.writeScopeID)
-      try {
-        closeWriteScope({ ctx: deps.ctx, layout: deps.layout, config: deps.config, log: deps.log }, run.writeScopeID, "reflection completed with no changes")
-      } catch {
-        // Scope may already be terminal.
-      }
+    await endReflection(deps, run, "merged", "no_changes")
     await removeWorktree(store.repo, worktree)
     return readReflectionRun(deps, runID)
   }
@@ -358,15 +387,7 @@ export async function finalizeReflection(deps: ReflectionDeps, runID: string): P
     await validateReflectionChanges(deps, run, store, paths)
     await commitWorktree(worktree, `memory: reflection ${run.id}`)
   } catch (error) {
-    finishRun(deps, run, "failed", "failed", { error: taskError(error), changedPaths: paths })
-    updateRegistry(deps, run.id, "abandoned")
-    const { revokeWriteScope } = await import("../write-scope")
-    if (run.writeScopeID)
-      try {
-        revokeWriteScope({ ctx: deps.ctx, layout: deps.layout, config: deps.config, log: deps.log }, run.writeScopeID, `reflection ${run.id} failed validation`)
-      } catch {
-        // Scope may already be terminal.
-      }
+    await endReflection(deps, run, "failed", "failed", taskError(error), paths)
     return readReflectionRun(deps, runID)
   }
   const mergeLock = acquireLock(join(store.runtime, "locks"), "memory-write", `pid:${process.pid}:reflection-merge`, `reflection merge ${run.id}`, {
@@ -376,38 +397,21 @@ export async function finalizeReflection(deps: ReflectionDeps, runID: string): P
   try {
     const status = await repoStatus(store)
     if (status.dirty) {
-      finishRun(deps, run, "failed", "dirty", { error: { code: "E_MEMORY_DIRTY", message: "memory repo became dirty before merge" }, changedPaths: paths })
-      updateRegistry(deps, run.id, "abandoned")
+      await endReflection(deps, run, "failed", "dirty", { code: "E_MEMORY_DIRTY", message: "memory repo became dirty before merge" }, paths)
       return readReflectionRun(deps, runID)
     }
     const merge = await git(store.repo, ["merge", "--no-ff", run.branch as string, "-m", `memory: merge reflection ${run.id}`])
     if (merge.code !== 0) {
       await git(store.repo, ["merge", "--abort"])
-      finishRun(deps, run, "conflict", "conflict", {
-        error: { code: "E_MEMORY_MERGE_CONFLICT", message: merge.stderr.trim() || "memory merge conflict" },
-        changedPaths: paths,
-      })
-      updateRegistry(deps, run.id, "conflict")
-      const { closeWriteScope } = await import("../write-scope")
-      if (run.writeScopeID)
-        try {
-          closeWriteScope({ ctx: deps.ctx, layout: deps.layout, config: deps.config, log: deps.log }, run.writeScopeID, `reflection ${run.id} merge conflict; worktree kept`)
-        } catch {
-          // Scope may already be terminal.
-        }
+      await endReflection(deps, run, "conflict", "conflict", {
+        code: "E_MEMORY_MERGE_CONFLICT",
+        message: merge.stderr.trim() || "memory merge conflict",
+      }, paths)
       return readReflectionRun(deps, runID)
     }
     const head = (await git(store.repo, ["rev-parse", "HEAD"])).stdout.trim()
     const receiptPath = writeReceipt(deps, store, run, head, paths)
-    finishRun(deps, run, "merged", "merged", { commit: head, changedPaths: paths })
-    updateRegistry(deps, run.id, "merged")
-    const { closeWriteScope } = await import("../write-scope")
-    if (run.writeScopeID)
-      try {
-        closeWriteScope({ ctx: deps.ctx, layout: deps.layout, config: deps.config, log: deps.log }, run.writeScopeID, `reflection ${run.id} merged ${head.slice(0, 12)}`)
-      } catch {
-        // Scope may already be terminal.
-      }
+    await endReflection(deps, run, "merged", "merged", undefined, paths, { commit: head })
     deps.log.debug("memory.reflect.merged", { runID: run.id, commit: head, paths: paths.length, receiptPath })
     await removeWorktree(store.repo, worktree)
     await git(store.repo, ["branch", "-d", run.branch as string])
@@ -451,8 +455,7 @@ export async function recoverReflections(deps: ReflectionDeps): Promise<Reflecti
     if (!run || (run.status !== "running" && run.status !== "pending")) continue
     const record = run.taskID ? deps.store.read(run.taskID) : undefined
     if (!record) {
-      finishRun(deps, run, "failed", "failed", { error: { code: "E_FAILED", message: "reflection task record is missing" } })
-      updateRegistry(deps, run.id, "abandoned")
+      await endReflection(deps, run, "failed", "failed", { code: "E_FAILED", message: "reflection task record is missing" })
       recovered.push(readReflectionRun(deps, run.id) as ReflectionRun)
       continue
     }

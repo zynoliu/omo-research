@@ -43,7 +43,7 @@ async function project(): Promise<string> {
   return canonicalRoot(root)
 }
 
-function fakeHost(root: string) {
+function fakeHost(root: string, options: { failCreate?: number } = {}) {
   const sessions = new Map<string, any>()
   const calls: Array<{ op: string; sessionID?: string; directory?: string; metadata?: any; permissions?: any }> = []
   let seq = 0
@@ -61,6 +61,10 @@ function fakeHost(root: string) {
     options: {},
     session: {
       create: async (input: any) => {
+        if (options.failCreate && options.failCreate > 0) {
+          options.failCreate -= 1
+          throw new Error("spawn denied by fixture")
+        }
         const id = `ses_child_${++seq}`
         const session = {
           id,
@@ -116,7 +120,7 @@ function fakeHost(root: string) {
   return { ctx: ctx as HostContextLike, calls, sessions, createdWorktrees }
 }
 
-async function makeState(mutate?: (config: ReturnType<typeof defaultConfig>) => void) {
+async function makeState(mutate?: (config: ReturnType<typeof defaultConfig>) => void, hostOptions: { failCreate?: number } = {}) {
   const root = await project()
   const config = defaultConfig(root)
   config.limits.verificationCommands = [{ argv: ["bun", "test"] }]
@@ -127,7 +131,7 @@ async function makeState(mutate?: (config: ReturnType<typeof defaultConfig>) => 
   const layout = createLayout(root, config)
   const log = createLogger()
   const store = new TaskStore(layout, log)
-  const host = fakeHost(root)
+  const host = fakeHost(root, hostOptions)
   const dag = new DagStore({ layout, config, log })
   const scheduler = new DagScheduler({ ctx: host.ctx, layout, config, store, dag, log, bootEpoch: "boot_a" })
   return { root, config, layout, log, store, dag, host, scheduler, bootEpoch: "boot_a" }
@@ -499,6 +503,64 @@ describe("dag scheduler", () => {
     await state.scheduler.advance(run.id)
     expect(state.dag.events(run.id).filter((event) => event.type === "dag.run.completed").length).toBe(completedEvents)
     expect(state.store.list().length).toBe(1)
+  })
+
+  test("a write node keeps its scope when spawn fails and retry reuses it", async () => {
+    const state = await makeState(undefined, { failCreate: 1 })
+    const { run } = await state.scheduler.start(
+      {
+        definition: definition([
+          { id: "w", agent: "executor", prompt: "write", dependsOn: [], worktree: true, write: true },
+        ]),
+      },
+      { sessionID: "ses_main" },
+    )
+    const failed = nodeOf(run, "w")
+    expect(failed.state).toBe("failed")
+    expect(failed.writeScopeID).toBeTruthy()
+    const scopeID = failed.writeScopeID as string
+    const scope = readWriteScope(state.layout, scopeID)
+    expect(scope?.status).toBe("active")
+    expect(scope?.usedTasks).toBe(1)
+    const retried = await state.scheduler.retry(run.id)
+    const node = nodeOf(retried, "w")
+    expect(node.state).toBe("running")
+    expect(node.writeScopeID).toBe(scopeID)
+    expect(readWriteScope(state.layout, scopeID)?.usedTasks).toBe(2)
+    const done = await complete(state, run.id, "w")
+    expect(done.status).toBe("completed")
+  })
+
+  test("retrying a cancelled write node creates a fresh scope", async () => {
+    const state = await makeState()
+    const { run } = await state.scheduler.start(
+      {
+        definition: definition([
+          { id: "w", agent: "executor", prompt: "write", dependsOn: [], worktree: true, write: true },
+        ]),
+      },
+      { sessionID: "ses_main" },
+    )
+    const oldScopeID = nodeOf(run, "w").writeScopeID as string
+    const cancelled = await state.scheduler.cancel(run.id, "test cancel write")
+    expect(cancelled.status).toBe("cancelled")
+    expect(readWriteScope(state.layout, oldScopeID)?.status).toBe("revoked")
+    const retried = await state.scheduler.retry(run.id)
+    const node = nodeOf(retried, "w")
+    expect(node.state).toBe("running")
+    expect(node.writeScopeID).toBeTruthy()
+    expect(node.writeScopeID).not.toBe(oldScopeID)
+    expect(readWriteScope(state.layout, node.writeScopeID as string)?.status).toBe("active")
+    const done = await complete(state, run.id, "w")
+    expect(done.status).toBe("completed")
+  })
+
+  test("dag_send rejects a terminal run", async () => {
+    const state = await makeState()
+    const { run } = await state.scheduler.start({ definition: definition([readNode("a")]) }, { sessionID: "ses_main" })
+    const done = await complete(state, run.id, "a")
+    expect(done.status).toBe("completed")
+    await expect(state.scheduler.send(run.id, "a", "late message")).rejects.toThrow("E_DAG_STATE")
   })
 
   test("two scheduler instances advance one run without a duplicate spawn", async () => {

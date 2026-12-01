@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs"
 import { fail } from "../errors"
 import { getSession, isChildSession } from "../host"
 import type { HostContextLike } from "../host-types"
@@ -582,7 +583,9 @@ export class DagScheduler {
       this.deps.log.debug("dag.node.spawn", { runID: run.id, nodeID: node.id, taskID: record.id, write: true, scopeID })
       return { run: updated, runFailed: false }
     } catch (error) {
-      const failed = this.failNode(run, node.id, "E_DAG_START_FAILED", error instanceof Error ? error.message : String(error))
+      const failed = this.failNode(run, node.id, "E_DAG_START_FAILED", error instanceof Error ? error.message : String(error), {
+        writeScopeID: scopeID,
+      })
       if (createdScope)
         this.deps.log.debug("dag.node.scope.kept", { runID: run.id, nodeID: node.id, scopeID })
       return { run: failed, runFailed: false }
@@ -608,13 +611,13 @@ export class DagScheduler {
     ).run
   }
 
-  private failNode(run: DagRunRecord, nodeID: string, code: string, message: string): DagRunRecord {
+  private failNode(run: DagRunRecord, nodeID: string, code: string, message: string, extra: Partial<DagNodeRecord> = {}): DagRunRecord {
     return this.dag.transact(
       run.id,
       { type: "dag.node.transitioned", nodeID, from: "scheduled", to: "failed" },
       {
         nodeID,
-        nodePatch: { state: "failed", error: nodeError(code, message, nodeID), completedAt: isoNow(), lastActivityAt: isoNow() },
+        nodePatch: { state: "failed", error: nodeError(code, message, nodeID), completedAt: isoNow(), lastActivityAt: isoNow(), ...extra },
       },
     ).run
   }
@@ -734,6 +737,14 @@ export class DagScheduler {
     for (const nodeID of targets) {
       const node = byID.get(nodeID) as DagNodeRecord
       const spec: DagNodeSpec = prompt ? { ...node.spec, prompt } : node.spec
+      const previousScope = node.writeScopeID ? readWriteScope(this.deps.layout, node.writeScopeID) : undefined
+      const staleScope =
+        node.spec.write === true &&
+        node.writeScopeID !== undefined &&
+        (!previousScope ||
+          previousScope.status !== "active" ||
+          Date.parse(previousScope.expiresAt) <= Date.now() ||
+          !existsSync(previousScope.worktree))
       const patch: Partial<DagNodeRecord> = {
         state: "pending",
         spec,
@@ -742,6 +753,7 @@ export class DagScheduler {
         execAttempt: node.execAttempt + 1,
         previousTaskIDs: node.taskID ? [...(node.previousTaskIDs ?? []), node.taskID] : node.previousTaskIDs,
         taskID: undefined,
+        ...(staleScope ? { writeScopeID: undefined } : {}),
         error: undefined,
         outputPreview: undefined,
         outputBytes: undefined,
@@ -783,6 +795,7 @@ export class DagScheduler {
   async send(runID: string, nodeID: string, message: string): Promise<DagRunRecord> {
     let run = this.dag.recover(runID)
     if (!run) fail("E_DAG_NOT_FOUND", `DAG run not found: ${runID}`)
+    if (TERMINAL_RUN.has(run.status)) fail("E_DAG_STATE", `cannot send to a ${run.status} run`)
     const node = run.nodes.find((candidate) => candidate.id === nodeID)
     if (!node) fail("E_DAG_NOT_FOUND", `DAG node not found: ${nodeID}`)
     if (!node.taskID) fail("E_DAG_NODE_NOT_CONTINUABLE", `node ${nodeID} has no task`)

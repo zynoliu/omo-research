@@ -124,8 +124,6 @@ function verifyLocked(deps: WriteScopeDeps, id: string, binding: WriteScopeBindi
     record.worktree === binding.worktree
   if (!matches) fail("E_WRITE_SCOPE", `write scope ${id} does not match the requested binding`)
   requireUsableWorktree(record.worktree)
-  if (record.projectRoot !== canonicalRoot(deps.layout.project))
-    fail("E_WRITE_SCOPE", `write scope ${id} belongs to project ${record.projectRoot}`)
   return record
 }
 

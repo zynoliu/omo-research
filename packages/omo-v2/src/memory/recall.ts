@@ -22,14 +22,24 @@ const STOPWORDS = new Set([
   "what", "when", "where", "which", "who", "why", "can", "could", "should", "would", "please", "from",
   "have", "has", "had", "into", "about", "your", "you", "our", "their", "them", "than", "then",
 ])
+const WORD = /[\p{L}\p{N}_-]+/gu
+const CJK = /[\p{Script=Han}\u3400-\u9fff\uf900-\ufaff]/u
+const CJK_STOP = /[的了是在我你他她它这那有和与就都也很请帮怎么什么哪吗呢吧要能会可以]/g
 
 function queryForRecall(text: string): string {
-  return text
-    .split(/\s+/)
-    .map((word) => word.replace(/[^A-Za-z0-9_-]/g, ""))
-    .filter((word) => word.length > 2 && !STOPWORDS.has(word.toLowerCase()))
-    .slice(0, 8)
-    .join(" ")
+  const words = text.toLowerCase().match(WORD) ?? []
+  const tokens: string[] = []
+  for (const word of words) {
+    if (CJK.test(word)) {
+      const cleaned = word.replace(CJK_STOP, "")
+      const source = cleaned.length >= 2 ? cleaned : word
+      if (source.length <= 2) tokens.push(source)
+      else for (let index = 0; index < source.length - 1; index += 1) tokens.push(source.slice(index, index + 2))
+      continue
+    }
+    if (word.length > 2 && !STOPWORDS.has(word)) tokens.push(word)
+  }
+  return [...new Set(tokens)].slice(0, 8).join(" ")
 }
 
 function ledgerPath(deps: RecallDeps, sessionID: string): string {

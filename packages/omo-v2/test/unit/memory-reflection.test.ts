@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { defaultConfig } from "../../src/config/defaults"
@@ -12,8 +12,9 @@ import { TaskStore } from "../../src/task"
 import { canonicalRoot } from "../../src/util/paths"
 import { git } from "../../src/worktree"
 import { createWriteScope, readWriteScope } from "../../src/write-scope"
+import { writeScopeForSession } from "../../src/write-guard"
 import { ensureRepo, memoryStores, readMemoryFile, searchMemory, writeMemory, type MemoryDeps } from "../../src/memory/repo"
-import { dreamMaintenance, finalizeReflection, reflectionWorktreeRoot, startReflection } from "../../src/memory/reflection"
+import { dreamMaintenance, finalizeReflection, recoverReflections, reflectionRunsDir, reflectionWorktreeRoot, startReflection } from "../../src/memory/reflection"
 import { finalizeFactsTask, sanitizeConversation, startFactsRun } from "../../src/memory/facts"
 import { memoryWorktreeRegistryPath } from "../../src/memory/worktree-registry"
 
@@ -181,6 +182,13 @@ describe("memory reflection worktree and scope", () => {
     const child = [...state.host.sessions.values()].find((session) => session.parentID === "ses_main")
     expect(canonicalRoot(child.location.directory)).toBe(canonicalRoot(run.worktree as string))
     expect(child.metadata.omo.writeScopeID).toBe(run.writeScopeID)
+    const repoLayout = createLayout(memoryStores(state.memoryDeps)[0].repo, state.config)
+    const mirrored = writeScopeForSession(
+      { ctx: state.deps.ctx, layout: repoLayout, config: state.config, log: state.log },
+      child,
+      child.metadata.omo,
+    )
+    expect(mirrored?.id).toBe(run.writeScopeID)
     mkdirSync(join(run.worktree as string, "reference/projects"), { recursive: true })
     writeFileSync(
       join(run.worktree as string, "reference/projects/test.md"),
@@ -215,6 +223,47 @@ describe("memory reflection worktree and scope", () => {
     expect(finalized?.status).toBe("failed")
     expect(finalized?.error?.code).toBe("E_MEMORY_READ_ONLY")
     expect(existsSync(run.worktree as string)).toBe(true)
+    expect(readWriteScope(state.layout, run.writeScopeID as string)?.status).toBe("revoked")
+  })
+
+  test("a missing worktree and a dirty repo both revoke the reflection scope", async () => {
+    const missingRoot = project()
+    const missingState = makeState(missingRoot)
+    const missingRun = await startReflection(missingState.deps, { sessionID: "ses_main", trigger: "manual" })
+    const runPath = join(reflectionRunsDir(missingState.deps), `${missingRun.id}.json`)
+    const record = JSON.parse(readFileSync(runPath, "utf8"))
+    delete record.worktree
+    writeJsonAtomic(runPath, record)
+    await markWaiting(missingState, missingRun.taskID as string)
+    const missing = await finalizeReflection(missingState.deps, missingRun.id)
+    expect(missing?.status).toBe("failed")
+    expect(missing?.error?.code).toBe("E_FAILED")
+    expect(readWriteScope(missingState.layout, missingRun.writeScopeID as string)?.status).toBe("revoked")
+
+    const dirtyRoot = project()
+    const dirtyState = makeState(dirtyRoot)
+    const dirtyRun = await startReflection(dirtyState.deps, { sessionID: "ses_main", trigger: "manual" })
+    mkdirSync(join(dirtyRun.worktree as string, "reference"), { recursive: true })
+    writeFileSync(
+      join(dirtyRun.worktree as string, "reference/one.md"),
+      "---\ndescription: \"Reflection note\"\n---\nnote\n",
+    )
+    await markWaiting(dirtyState, dirtyRun.taskID as string)
+    writeFileSync(join(memoryStores(dirtyState.memoryDeps)[0].repo, "README.md"), "dirty\n")
+    const dirty = await finalizeReflection(dirtyState.deps, dirtyRun.id)
+    expect(dirty?.status).toBe("failed")
+    expect(dirty?.outcome).toBe("dirty")
+    expect(dirty?.error?.code).toBe("E_MEMORY_DIRTY")
+    expect(readWriteScope(dirtyState.layout, dirtyRun.writeScopeID as string)?.status).toBe("revoked")
+  })
+
+  test("recovery with a missing task record revokes the reflection scope", async () => {
+    const root = project()
+    const state = makeState(root)
+    const run = await startReflection(state.deps, { sessionID: "ses_main", trigger: "manual" })
+    rmSync(join(state.layout.tasks, `${run.taskID}.json`))
+    const recovered = await recoverReflections(state.deps)
+    expect(recovered.find((candidate) => candidate.id === run.id)?.status).toBe("failed")
     expect(readWriteScope(state.layout, run.writeScopeID as string)?.status).toBe("revoked")
   })
 

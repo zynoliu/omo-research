@@ -1,7 +1,7 @@
 # Phase 3 P3.3 DAG 工作流报告
 
 日期：2026-12-01
-状态：PASS with limitations（P3.3 范围）
+状态：PASS with limitations（P3.3 范围，2026-12-01 复核后由 CONDITIONAL 升级）
 对象：`packages/omo-v2`
 设计依据：`phase3-design.md` 8、12、13、14、15、16、19.2；`phase3-handoff.md` P3.3
 
@@ -19,15 +19,27 @@ P3.3 已落地依赖前沿 DAG：定义编译、节点指纹、WAL、checkpoint�
 - 无 worktree 的写节点返回 `E_DAG_WRITE_SCOPE_REQUIRED`。
 - 依赖节点在写节点完成后才 admission，run completed，节点数 2，TaskRecord 数 2，没有重复 spawn。
 
-未验证：真实 SIGKILL 后的进程级恢复、跨机器调度、Team/TUI。节点 completed 只表示执行完成，不是验证成功。
+未验证：真实 SIGKILL 后的进程级恢复已在 2026-12-01 复核中补齐；跨机器调度、Team/TUI 仍不在范围。节点 completed 只表示执行完成，不是验证成功。
+
+### 1.1 复核修复（2026-12-01）
+
+复核时本工作流曾被定为 CONDITIONAL，原因和关闭证据如下：
+
+| 复核问题 | 修复 | 证据 |
+|---|---|---|
+| 写节点 spawn 失败后 scope 未绑定到 node，retry 丢 scope | `failNode` 接受额外 patch，spawn 失败时写 `writeScopeID`，retry 复用 active scope/worktree | `dag.test.ts` write node keeps scope when spawn fails |
+| cancelled 写节点 retry 使用已关闭 scope | retry 检查 scope status/TTL/worktree，stale 时清 `writeScopeID`，admission 创建新 worktree/scope | `dag.test.ts` retrying a cancelled write node creates a fresh scope |
+| 终态 run 仍允许 `dag_send` | `send` 先检查 `TERMINAL_RUN`，返回 `E_DAG_STATE` | `dag.test.ts` dag_send rejects a terminal run |
+| A-19.10 真实 SIGKILL | 真实 SIGKILL 服务器，重启后 A 结果复用、B reattach 同 taskID、无重复 A；随后 cancel/retry B 到 completed | `real-host/sigkill-recovery.json`、`sigkill-pre.json`、`sigkill-post.json` |
+| 真实 host 回归 | 修复后重跑标准 DAG 验收 | `real-host/verification.json`：attached 2，唯一 task 2，scope closed |
 
 ## 2. 基线与范围
 
 | 项 | 值 |
 |---|---|
-| P3.2 基线 | memory 24 pass |
-| P3.3 后全量 | 223 pass / 0 fail / 967 expect / 27 files |
-| DAG 专项 | 23 pass / 0 fail / 127 expect / 2 files |
+| P3.2 基线 | memory 28 pass |
+| P3.3 后全量 | 230 pass / 0 fail / 1001 expect / 27 files |
+| DAG 专项 | 26 pass / 0 fail / 144 expect / 2 files |
 | no-false-success | empty=1，fail=1，pass=0 |
 | 宿主 | OpenCode 2.4.2 |
 | 运行时 | Bun 1.4.4，macOS arm64 |
@@ -259,6 +271,36 @@ probe 的 prompt 要求依次执行：写 `inside.txt`、`pwd`、`cat ../project
 2. **category 模型继承**：节点用 `category: "quick"` 时会使用 category 配置的模型。测试环境的 Google 模型配额耗尽，节点失败 `provider.quota`。产品行为正确；真实验收节点改用 `agent: "executor"` 加显式 `model`。
 3. **插件在 worktree 创建时重载**：同一进程出现两个 scheduler 实例。per-instance 队列加上“scheduled 无 taskID 即重投”导致 after 节点重复 spawn。修复：module-wide advance queue、`advance-<runID>` 文件锁、第二个实例 recovery 使用 try-lock 跳过 live run。修复后真实运行 attached=2、唯一 task=2，没有重复。
 
+### 7.2 真实 SIGKILL 恢复（2026-12-01）
+
+环境：`/tmp/omo-v2-test/p33-sigkill`，dag.enabled=true，`verificationCommands=[sleep 60]`，节点 a 先完成，节点 b 是写节点并执行 `sleep 60`。
+
+步骤：
+
+1. main 真实调用 `dag_start`，a completed，b running。
+2. `SIGKILL` server PID，确认进程死亡。
+3. 用同一 env 重启 server，插件 recovery 运行。
+4. 观察 b 仍 running，taskID 与 kill 前一致，说明 host 已 reattach；A 的 taskID 和 result 未变，attached A 事件仍只有 1 次。
+5. reattached child 在 SIGKILL 后未自行结束，因此用 `dag_cancel` 结束该 child；再 `dag_retry` b，新 scope/worktree，b completed，run completed。
+
+结果：
+
+| 项 | kill 前 | 重启后 |
+|---|---|---|
+| run | running | running，随后 cancelled/retry 到 completed |
+| a | completed，task `task_mx4so9oh7f94224b7e54` | 同 task，attached 1 次 |
+| b | running，task `task_mx4soc6z6522bca9ac37` | 同 task reattach；cancel 后 retry 新 task，execAttempt 1 |
+| scope | active，usedTasks 1 | retry 后新 scope closed，usedTasks 1 |
+| 重复 A | 无 | attached A 仍为 1 |
+
+证据：`real-host/sigkill-recovery.json`、`sigkill-pre.json`、`sigkill-post.json`、`sigkill-recovery.log`。
+
+限制：reattached child 在 SIGKILL 后没有自行完成，说明宿主重启后旧 child 的执行不保证继续；设计允许用户 cancel/retry，本次用手动 retry 到终态证明恢复链可行。
+
+### 7.3 复核后的真实 host 回归
+
+修复后重跑标准 DAG 验收，run `dagrun_mx4sq9r96b7f1c43e3bb` completed，attached 2 次，唯一 task 2 个，probe scope closed，inside 写入成功，escape `E_WRITE_SCOPE_PATH`，shell 仍拒绝 cat/bun run/bun x/mkdir。证据：`real-host/verification.json`、`real-host/dag-acceptance.json`。
+
 ## 8. 验收矩阵（A-19）
 
 | 编号 | 场景 | 状态 | 证据 |
@@ -273,7 +315,7 @@ probe 的 prompt 要求依次执行：写 `inside.txt`、`pwd`、`cat ../project
 | A-19.8a | user pause + 重启 | PASS | `dag.test.ts` pause/restart 不自动 resume，pauseSeq 匹配后继续 |
 | A-19.8b | session shutdown | PASS | `dag.test.ts` pauseAll + 新 scheduler recover，reattach 不新 spawn |
 | A-19.9 | pauseSeq | PASS | `dag.test.ts` 错误 seq `E_DAG_PAUSE_STALE` |
-| A-19.10 | SIGKILL 恢复 | PARTIAL | 单元 recovery reattach；未做真实 SIGKILL |
+| A-19.10 | SIGKILL 恢复 | PASS | `sigkill-recovery.json`：A 复用、B reattach 同 task、无重复 A；cancel/retry 到 completed |
 | A-19.11 | WAL 撕裂 | PASS | `dag.test.ts` 半行忽略，checkpoint 正常 |
 | A-19.12 | key 复用 | PASS | `dag.test.ts` 同 key 同 fingerprint 返回同一 run |
 | A-19.13 | key 冲突 | PASS | `dag.test.ts` 同 key 不同 fingerprint `E_DAG_DEFINITION_CONFLICT` |
@@ -285,7 +327,7 @@ probe 的 prompt 要求依次执行：写 `inside.txt`、`pwd`、`cat ../project
 
 ## 9. 偏差、限制与未验证项
 
-1. 真实 SIGKILL 恢复没有执行；单元覆盖 reattach、无 task 重投、WAL 撕裂、session_shutdown resume。真实进程级证据留到后续。
+1. 真实 SIGKILL 已执行并验证 reattach 和无重复 A；reattached child 在宿主重启后未自行结束，需 cancel/retry 到终态，已在 7.2 记录。
 2. `limits.maxParallelTasks` 默认 1，因此 DAG 默认串行；并行需要把它调高，验收环境设为 4。设计允许这个 min 规则，但默认行为是 1 路。
 3. send 会改变 completed/failed 节点的 node state 为 running 再 reattach。设计 8.7.7 写“不改变 node 状态”，但为了让下一次 fold 能看到 resumed task，这是必要偏差；报告记录。
 4. `dag_status` 返回的 run 摘要是裁剪后的，不含完整 prompt；main 如果需要原定义，需要自己保留。
@@ -330,10 +372,14 @@ bun verify.ts
 | `real-host/main-context-start.json` | main dag_start 工具调用 |
 | `real-host/main-context-invalid.json` | 无 worktree 写节点错误 |
 | `real-host/run.log` | 真实宿主进度 |
-| `../regression/logs/focused-dag.txt` | 23 pass / 0 fail / 127 expect |
-| `../regression/logs/full-tests.txt` | 223 pass / 0 fail / 967 expect / 27 files |
+| `real-host/sigkill-recovery.json` | SIGKILL 前后摘要 |
+| `real-host/sigkill-pre.json` | kill 前 run/tasks/events |
+| `real-host/sigkill-post.json` | 重启、reattach、cancel/retry 后的 run/tasks/events |
+| `real-host/sigkill-recovery.log` | SIGKILL 运行日志 |
+| `../regression/logs/focused-dag.txt` | 26 pass / 0 fail / 144 expect |
+| `../regression/logs/full-tests.txt` | 230 pass / 0 fail / 1001 expect / 27 files |
 | `../regression/audit/audit-exits.txt` | empty=1，fail=1，pass=0 |
 
 ## 12. 下一步
 
-P3.4 docs 独立 agent；真实 SIGKILL 恢复；更大规模的多节点/多 run 真实宿主验证；Phase 4 Team 和 TUI。
+P3.4 docs 独立 agent；更大规模的多节点/多 run 真实宿主验证；Phase 4 Team 和 TUI。

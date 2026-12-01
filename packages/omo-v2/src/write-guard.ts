@@ -108,7 +108,7 @@ export function writeScopeForSession(
     scopeID,
     scopeBindingFor(scope, {
       parentSessionID: scope.parentSessionID,
-      projectRoot: canonicalRoot(deps.layout.project),
+      projectRoot: scope.projectRoot,
       worktree: scope.worktree,
     }),
   )

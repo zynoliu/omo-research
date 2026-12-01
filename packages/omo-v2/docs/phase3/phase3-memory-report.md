@@ -1,7 +1,7 @@
 # Phase 3 P3.2 Memory 工作流报告
 
 日期：2026-12-01
-状态：PASS with limitations（P3.2 范围）
+状态：PASS with limitations（P3.2 范围，2026-12-01 复核后由 CONDITIONAL 升级）
 对象：`packages/omo-v2`
 设计依据：`phase3-design.md` 9、12、13、14、15、16、19.3；`phase3-handoff.md` P3.2
 
@@ -11,15 +11,29 @@ P3.2 已落地 git-backed memory 子系统：项目 store、用户 store、严�
 
 真实宿主 OpenCode 2.4.2 已验证 main 调用的 `memory create`、`memory_search`、`memory_read` 和 secret 拒绝。reflection worktree 的 `createWriteScope` 认可问题已按设计 6.6.2 的“host 或 memory runtime 管理的 worktree”落为注册表加 git worktree 校验，不依赖 host worktree.list。
 
-未完成的限制：judge 模式没有真实 judge，当前 lexical 执行并记录 mode；facts/reflection 自动触发没有在真实宿主跑完整会话；用户 store 只有单元验证；dream 只产出维护报告，不自动删除。
+未完成的限制：judge 模式没有真实 judge，当前 lexical 执行并记录 mode；facts 自动触发没有在真实宿主跑完整会话；用户 store 只有单元验证；dream 只产出维护报告，不自动删除。
+
+### 1.1 复核修复（2026-12-01）
+
+复核时本工作流曾被定为 CONDITIONAL，原因和关闭证据如下：
+
+| 复核问题 | 修复 | 证据 |
+|---|---|---|
+| `scope=none` 写入可能拿到 undefined store 并崩溃 | `writeStore` 明确拒绝 `scope=none` 和未启用 store，返回 `E_MEMORY_DISABLED` | `memory.test.ts` scope none；`memory-tools.test.ts` scope none |
+| reflection 失败路径不关闭 scope | 新增 `endReflection` 统一处理 missing worktree、missing task、dirty、validation、terminal child、recovery；失败 revoke，merged/conflict close | `memory-reflection.test.ts` missing worktree/dirty/recovery missing task |
+| 真实 reflection 子会话报 `E_WRITE_SCOPE: write scope not found` | 宿主把 memory repo 当作 memory worktree 的 controlRoot，子实例读 `<memory repo>/.omo/scopes`。现在 scope 创建后 mirror 到 memory repo `.omo/scopes`，并用 `.git/info/exclude` 忽略 `.omo/`；guard 绑定 `scope.projectRoot` 而不是实例 layout.project | 真实 reflection merged commit `d47ebd9`；单元 `writeScopeForSession` memory repo 实例 |
+| 中文 prompt 自动召回失效 | `queryForRecall` 改为 Unicode 分词，CJK 去停用字符后生成 bigram | `memory-tools.test.ts` 中文 auto recall |
+| A-20.3 跨会话 | 第二个真实 main session 搜索成功 | `real-host/second-session-context.json` |
+| A-20.5 prompt 不落盘 | 真实 reflection run 只含 promptDigest/promptPreview，marker 不在 repo/run | `real-host/second-session-and-reflection.json` |
+| A-20.14 真实 reflection | 真实 `/reflect` 合并 commit，scope closed，worktree 清理 | `real-host/reflection-run.json`、`second-session-and-reflection.json` |
 
 ## 2. 基线与范围
 
 | 项 | 值 |
 |---|---|
 | WriteScope 基线 | P3.1 PASS with limitations，174 pass |
-| P3.2 后全量 | 223 pass / 0 fail / 967 expect / 27 files |
-| memory 专项 | 24 pass / 0 fail / 102 expect / 3 files |
+| P3.2 后全量 | 230 pass / 0 fail / 1001 expect / 27 files |
+| memory 专项 | 28 pass / 0 fail / 119 expect / 3 files |
 | no-false-success | empty=1，fail=1，pass=0 |
 | 宿主 | OpenCode 2.4.2 |
 | 运行时 | Bun 1.4.4，macOS arm64 |
@@ -197,6 +211,25 @@ P3.1 的 `createWriteScope` 只接受 host `worktree.list` 中的非 root 条目
 
 代价：多一个注册表文件和 git worktree 校验；worktree 不在项目内，审计时要同时看 registry 和 git worktree list。测试和报告都覆盖了这两个证据。
 
+### 7.4 真实宿主实例边界与 scope mirror
+
+真实 reflection 第一次运行时，子会话的每次 write/edit/shell 都返回 `E_WRITE_SCOPE: write scope not found`。插件日志显示宿主把 memory repo 当成 memory worktree 的 controlRoot：
+
+```text
+directory: /Users/.../memory-worktrees/<projectKey>/<runID>
+controlRoot: <project>/.omo/memory/repo
+isWorktree: true
+```
+
+因此子实例的 `layout.scopes` 是 `<memory repo>/.omo/scopes`，而 scope 原本只写在真实项目的 `.omo/scopes`。修复：
+
+1. `startReflection` 创建 scope 后把 record mirror 到 `<memory repo>/.omo/scopes/<id>.json`。
+2. `ensureRepo` 在 memory repo 的 `.git/info/exclude` 写 `.omo/` 和 `runtime/`，mirror 不会让 repo dirty。
+3. `writeScopeForSession` 用 `scope.projectRoot` 构造 binding，不再要求子实例的 `layout.project` 等于 scope 的真实项目根；parent、cwd、metadata、worktree 仍逐项校验。
+4. `endReflection` 在 close/revoke 后同步 mirror 的 status。
+
+DAG 写节点仍使用 host worktree，host 的 controlRoot 保持真实项目，不受这个 seam 影响。
+
 ## 8. 真实宿主证据
 
 环境：`/tmp/omo-v2-test/p32-memory-host`，OpenCode 2.4.2，模型 `opencode/deepseek-v4.1-flash-free`，memory.enabled=true，recall.enabled=true。
@@ -215,9 +248,9 @@ P3.1 的 `createWriteScope` 只接受 host `worktree.list` 中的非 root 条目
 |---|---|---|---|
 | A-20.1 | 默认关闭，无工具、无 block | PASS | `memory.test.ts` default-off；DAG 真实 host `toolsBefore` 无 memory |
 | A-20.2 | 显式启用写入、commit、receipt | PASS | `memory.test.ts`；真实 host receipt 和 git log |
-| A-20.3 | 跨会话召回 | PARTIAL | 同一 server 不同工具调用；单元搜索只读 HEAD，未跑到第二个真实 session |
+| A-20.3 | 跨会话召回 | PASS | 第二个真实 main session 命中首个 session 写入的文件；`real-host/second-session-context.json` |
 | A-20.4 | secret 拒绝/脱敏 | PASS | 单元 + 真实 host `E_MEMORY_SECRET` |
-| A-20.5 | 不存完整 prompt | PARTIAL | facts 单元只写事实和 digest；reflection promptDigest；未跑完整真实 transcript |
+| A-20.5 | 不存完整 prompt | PASS | 真实 reflection marker 不在 memory repo 和 run；run 只有 promptDigest/promptPreview；facts 单元只写事实和 digest |
 | A-20.6 | 删除 | PASS | 单元 delete，commit 后搜索不到 |
 | A-20.7 | rename | PASS | 单元 rename，commit 和内容保留 |
 | A-20.8 | dirty 拒绝写 | PASS | 单元 `E_MEMORY_DIRTY` |
@@ -226,22 +259,23 @@ P3.1 的 `createWriteScope` 只接受 host `worktree.list` 中的非 root 条目
 | A-20.11 | 自动召回 | PASS | `memory-tools.test.ts` gated、limit、ledger 去重 |
 | A-20.12 | 过期不编译 | PASS | `memory.test.ts` compiled block |
 | A-20.13 | facts | PASS | `memory-reflection.test.ts` digest-only fact 文件 |
-| A-20.14 | reflection | PARTIAL | 单元 merged/conflict/read_only；真实 host 未跑 reflection |
+| A-20.14 | reflection | PASS | 真实 `/reflect` merged，commit `d47ebd9`，changedPaths 1，scope closed，worktree 清理；单元 merged/conflict/read_only |
 | A-20.15 | dream | PASS | 单元维护报告，不删除文件 |
 | A-20.16 | 无遥测 | PASS | repo 无 remote；实现无网络调用 |
 | A-20.17 | 控制面 | PASS | `permissions.test.ts`、`dag-tools.test.ts` `isControlPath` |
-| A-20.18 | Phase 2 回归 | PASS | `regression/logs/full-tests.txt` 223 pass |
+| A-20.18 | Phase 2 回归 | PASS | `regression/logs/full-tests.txt` 230 pass |
 
 ## 10. 偏差、限制与未验证项
 
-1. judge 模式未实现真实 judge；`recall.mode=judge` 仍走 lexical，并在 ledger 记录 mode。设计 9.8.3 的可选 judge 留后续。
+1. judge 模式未实现真实 judge；`recall.mode=judge` 仍走 lexical，并在 ledger 记录 mode。
 2. facts 自动触发依赖 idle settle 计数和只读 child，真实宿主只验证了工具面，没有跑完整会话结束到 facts 写入。
-3. reflection 自动触发（step-count/compaction）只接了 step-count 的 turn 计数近似；真实宿主未跑自动 reflection。
+3. reflection 自动触发（step-count/compaction）只接了 step-count 的 turn 计数近似；真实宿主用手动 `/reflect` 验证。
 4. 用户 store 只有单元路径验证，没有真实 host user store 写入。
 5. dream 只做过期/重复扫描报告，不自动合并、不自动删除；这与设计默认不删除一致，但不是完整 dream 合并。
 6. 真实 SIGKILL 后的 memory runtime 恢复未验证；单元覆盖 dirty、lock、reflection 恢复路径。
 7. 编译块注入依赖 session metadata 的 `memoryCommit`，同一 commit 不重复注入；host 重载会重新注入一次，未造成重复内容但会多一段相同 block，已在日志中可见。
 8. `.omo/memory` 首次初始化会修改项目 `.gitignore`；只在项目是 git repo 且未被忽略时发生。
+9. memory reflection worktree 的 controlRoot 是 memory repo，scope mirror 会把 record 复制到 `<memory repo>/.omo/scopes`；这是宿主实例边界的结果，不影响真实项目 scope 的权威状态。
 
 ## 11. 复跑命令
 
@@ -270,12 +304,16 @@ bun .omo/ulw-research/20261129-v2-pre-design/phase3/phase3-evidence/memory/real-
 
 | 文件 | 内容 |
 |---|---|
+| `real-host/second-session-and-reflection.json` | A-20.3、A-20.5、A-20.14 的真实 host 摘要 |
+| `real-host/second-session-context.json` | 第二 session 的 memory_search 结果 |
+| `real-host/reflection-run.json` | 真实 reflection run、commit、scope |
+| `real-host/second-session-and-reflection.log` | 运行日志 |
 | `real-host/memory-acceptance.json` | 写入、召回、secret 的结果摘要 |
 | `real-host/memory-main-context.json` | main 的 memory create/search/read 工具结果 |
 | `real-host/memory-secret-context.json` | secret 拒绝上下文 |
 | `real-host/run.log` | 真实宿主运行日志 |
-| `../regression/logs/focused-memory.txt` | 24 pass / 0 fail / 102 expect |
-| `../regression/logs/full-tests.txt` | 223 pass / 0 fail / 967 expect / 27 files |
+| `../regression/logs/focused-memory.txt` | 28 pass / 0 fail / 119 expect |
+| `../regression/logs/full-tests.txt` | 230 pass / 0 fail / 1001 expect / 27 files |
 | `../regression/audit/audit-exits.txt` | empty=1，fail=1，pass=0 |
 
 ## 13. 下一步

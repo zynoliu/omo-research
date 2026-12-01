@@ -259,4 +259,34 @@ describe("memory repo protocol", () => {
       operation: { command: "create", path: "reference/off.md", description: "off", body: "off\n" },
     }))).toBe("E_MEMORY_DISABLED")
   })
+
+  test("scope none and a disabled write store fail cleanly", async () => {
+    const noneRoot = project()
+    const none = makeDeps(noneRoot, (config) => {
+      config.memory.scope = "none"
+    })
+    expect(await codeOf(() => writeMemory(none, {
+      reason: "none",
+      operation: { command: "create", path: "reference/none.md", description: "none", body: "none\n" },
+    }))).toBe("E_MEMORY_DISABLED")
+    expect(await codeOf(() => writeMemory(none, {
+      reason: "none",
+      scope: "none",
+      operation: { command: "create", path: "reference/none.md", description: "none", body: "none\n" },
+    }))).toBe("E_MEMORY_DISABLED")
+    const projectRoot = project()
+    const projectOnly = makeDeps(projectRoot, (config) => {
+      config.memory.scope = "project"
+    })
+    expect(await codeOf(() => writeMemory(projectOnly, {
+      reason: "user",
+      scope: "user",
+      operation: { command: "create", path: "reference/user.md", description: "user", body: "user\n" },
+    }))).toBe("E_MEMORY_DISABLED")
+    expect(await codeOf(() => writeMemory(projectOnly, {
+      reason: "none",
+      scope: "none",
+      operation: { command: "create", path: "reference/none.md", description: "none", body: "none\n" },
+    }))).toBe("E_MEMORY_DISABLED")
+  })
 })
