@@ -195,6 +195,10 @@ export async function finalizeFactsTask(deps: FactsDeps, taskID: string): Promis
   })
   try {
     const existing = memoryStores({ layout: deps.layout, config: deps.config, log: deps.log })[0]
+    if (!existing) {
+      writeRecord(deps, { ...run, status: "failed", error: { code: "E_MEMORY_DISABLED", message: "memory store is no longer enabled" } })
+      return true
+    }
     const ops: MemoryPatchOperation[] = []
     for (const op of patch) {
       if (op.op !== "create") continue

@@ -841,6 +841,15 @@ export class DagScheduler {
         invalidated.add(descendant)
       }
     }
+    for (const id of changedNodeIDs) {
+      const previous = old.get(id)
+      if (!previous?.writeScopeID) continue
+      try {
+        closeWriteScope({ ctx: this.deps.ctx, layout: this.deps.layout, config: this.config, log: this.deps.log }, previous.writeScopeID, `amend changed ${id}`)
+      } catch {
+        // A scope may already be terminal.
+      }
+    }
     for (const id of invalidated) {
       const node = byID.get(id) as DagNodeRecord
       node.state = "pending"
