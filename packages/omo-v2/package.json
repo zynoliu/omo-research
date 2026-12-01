@@ -1,0 +1,14 @@
+{
+  "name": "omo-v2",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/plugin.ts",
+    "./tui": "./src/tui.ts"
+  },
+  "scripts": {
+    "test": "bun test",
+    "test:unit": "bun test test/unit"
+  }
+}

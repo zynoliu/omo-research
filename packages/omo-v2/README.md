@@ -121,9 +121,35 @@ curl -u opencode:<password> -X POST http://127.0.0.1:<port>/api/session/<sid>/co
 - `gate_replay` 只接受 ledger 记录的 argv；ledger append 和 replay 都校验 argv，拒绝解释器、shell、破坏性命令和外部路径；在干净 worktree 中用 `sandbox-exec` 禁止联网，缺少 sandbox 时 fail closed；重放失败使 gate 报告 FAIL，不能保留 PASS。
 - `command_record` 用白名单子进程 env 执行验证命令，返回真实 envHash/outputSha256/receiptID；带 envHash 的 ledger command 必须引用匹配 receipt。QA 的 `qa_browser` 工具用 `Bun.WebView` 提供真实渲染 surface（`browser` 是宿主保留名，原始 handler 保留兼容）。
 
+## Phase 3 P3.1 WriteScope
+
+- `WriteScope` 绑定一个宿主 worktree 与 run/parent/project/node/TTL/`maxTasks`；记录和 receipt 写在 `.omo/scopes/`，该目录属于控制面，模型 `write/edit/patch` 被 deny。
+- 只对内部门开放：`spawnTask` 的第四个参数 `SpawnInternals` 携带 `writeScopeID`/`runID`/`nodeID`/`worktreePath`；公开 `task` 工具 schema 不新增任何 scope、root 或路径字段。
+- DAG 写节点必须 `write: true` 且 `worktree: true`；`admitDagWriteNode` 固定按 worktree -> scope -> child 顺序 admission，失败不 spawn 且保留 worktree 供审计。`dag_start` 工具与调度器属于 P3.3。
+- 运行时三层：scoped child 的 permissions 先 deny，再放行 worktree 绝对/相对写路径，并 deny 项目 raw/canonical/relative 路径；宿主对相对工具路径的匹配需要 `edit *`/`**` relative allow，项目和控制面 deny 仍在最后，`tool.execute.before` 是精确 worktree 边界。`tool.execute.before` 解析 `write`/`edit`/`patch` 目标，没有可解析目标时 fail closed，越界返回 `E_WRITE_SCOPE_PATH`，控制面先返回 `E_PERMISSION_DENIED`；scoped shell 以 worktree 为 root 并使用 `verify` profile，只允许 exact verificationCommands 和只读命令，`bun run`/`bun x` 不再因 write profile 放行；argv 策略不变。
+- `sendTask`/`resumeTask` 要求 scope 仍 active；`revokeWriteScopeAndCancelTasks` 撤销 scope 并中断其未完成任务，worktree 保留；setup 恢复只把过期 scope 标 `expired`，不自动关闭 active scope。
+
+## Phase 3 P3.2 Memory
+
+- memory 默认关闭；显式开启后使用项目 store `<project>/.omo/memory/repo` 和可选用户 store `~/.omo/memory/user/repo`。两个都是独立 git repo，不配置 remote，不发送遥测；项目 store 自动加入项目 `.gitignore`。
+- 每次写入先校验路径、frontmatter（description 必填）、大小和 secret，再在 memory-write 锁内检查 repo clean，写文件、`git add` 受影响路径、单次 commit，并在 `runtime/receipts/` 写 receipt。dirty、secret、路径逃逸、超限、read_only 均由错误码拒绝。
+- memory 工具 main-only，默认关闭时完全不注册：`memory`（create/str_replace/insert/delete/rename/update_description/apply_patch）、`memory_apply_patch`、`memory_search`、`memory_read`、`memory_status`。搜索和读取只读 committed HEAD，excerpt 和正文都做 secret redact。
+- 编译块只在 commit 变化时注入 system prompt：`system/` 编译正文，`reference/`、`people/`、`skills/*/SKILL.md` 只编译路径和 description；过期文件跳过；项目 store 优先，同名用户文件加 diagnostic。
+- 自动召回默认关闭；开启后按 stopword 过滤、逐词词法检索、参考 header 和第二人称/命令式 gate，最多注入 `recall.maxItems` 条，并写 surfaced ledger。
+- reflection 在 memory repo 的独立 git worktree 中运行。worktree 位于项目控制面之外，由 memory runtime 先注册，再创建 `kind: "memory"` 的 WriteScope；`createWriteScope` 只接受注册表 active、runID 匹配、且确实是该 memory repo worktree 的路径。子会话写入受 scope 的 permissions/tool hook/shell guard 约束，完成后校验、commit、merge；冲突保留 worktree。facts 只把脱敏摘要交给只读 child，落盘文件只含事实文本和 digest；dream 只产出维护报告，不自动删除。
+
+## Phase 3 P3.3 DAG
+
+- `dag.enabled` 默认 false。开启后提供 main-only 工具：`dag_start`、`dag_status`、`dag_node_output`、`dag_retry`、`dag_send`、`dag_amend`、`dag_pause`、`dag_resume`、`dag_cancel`、`dag_list`。`dag_start` 不接受调用方传入 writeScope、allowedRoots、worktree 或路径。
+- 定义校验 node id、category XOR agent、依赖存在/无环、prompt 大小和 secret；`write: true` 必须同时 `worktree: true`，否则在产生任何副作用前返回 `E_DAG_WRITE_SCOPE_REQUIRED`。
+- 运行记录 `.omo/dag/runs/<runID>.json`，WAL `.omo/dag/events/<runID>.jsonl`，结果 `.omo/dag/results/<runID>/<nodeID>.txt`。每个边界事件先追加 WAL，再原子写 checkpoint；恢复从 checkpoint 重放 WAL，忽略最后一条撕裂行，checkpoint 比 WAL 新时记录 diagnostic。
+- 调度使用依赖前沿；`maxParallelNodes` 同时受 `limits.maxParallelTasks` 约束。读节点以 `dagReadOnly` 运行：不借用 plan gate，但 child permissions 和工具 hook 双重 deny edit，shell 固定 read-only profile。写节点按 host worktree -> `kind: "dag"` WriteScope -> child 顺序 admission，复用 active scope 支持 retry，scope 失败使节点和 run 失败但保留 worktree。
+- 失败策略为 continue-independent：失败节点的下游 skipped，独立节点继续；run 终态 failed 不自动关闭 active scope，便于显式 retry；completed/cancelled 关闭 scope。user_stop pause 停止 admission、保留 child、要求匹配的 pauseSeq；session shutdown 只停 admission，重启后 reattach。
+- 节点 completed 只表示 child 正常结束，**不表示工作已验证**；main 仍需读结果、跑验证、写 PASS ledger 和五道门。控制面 `.omo/dag` 对模型文件工具 deny。
+
 ## 不包含
 
-team、DAG、memory、todo-runner、完整 dashboard TUI、npm 发布；独立的计划访谈 TUI 表单已包含在 `omo-v2/tui`。
+team、TUI 计划/ledger/artifact 视图、docs 独立 agent（P3.4）、todo-runner、完整 dashboard TUI、npm 发布；独立的计划访谈 TUI 表单已包含在 `omo-v2/tui`。
 
 ## 文档
 
