@@ -333,6 +333,32 @@ function assertProjectNarrowing(projectRaw: unknown, effectiveBeforeProject: Plu
     }
   }
 
+  if (isPlainObject(projectRaw.docs)) {
+    const docs = projectRaw.docs
+    if (docs.enabled !== undefined) {
+      if (typeof docs.enabled !== "boolean") fail("E_CONFIG_INVALID", "project docs.enabled must be a boolean")
+      if (docs.enabled) widen("project config cannot enable docs")
+    }
+    if (docs.category !== undefined) {
+      if (typeof docs.category !== "string") fail("E_CONFIG_INVALID", "project docs.category must be a string")
+      if (!(docs.category in effectiveBeforeProject.categories))
+        fail("E_CONFIG_INVALID", `project docs.category references unknown category ${docs.category}`)
+    }
+  }
+
+  if (isPlainObject(projectRaw.team)) {
+    const team = projectRaw.team
+    if (team.enabled !== undefined) {
+      if (typeof team.enabled !== "boolean") fail("E_CONFIG_INVALID", "project team.enabled must be a boolean")
+      if (team.enabled) widen("project config cannot enable team")
+    }
+    for (const key of ["maxMembers", "maxParallelMembers", "maxMessages", "maxMessageBytes", "maxUnreadBytes", "maxWallClockMinutes"] as const) {
+      const value = team[key]
+      if (value === undefined) continue
+      if (typeof value !== "number") fail("E_CONFIG_INVALID", `project team.${key} must be a number`)
+      if (value > effectiveBeforeProject.team[key]) widen(`project config cannot raise team.${key}`)
+    }
+  }
   if (isPlainObject(projectRaw.memory)) {
     const memory = projectRaw.memory as Record<string, unknown>
     if (memory.enabled !== undefined) {
@@ -427,6 +453,22 @@ function validate(config: PluginConfig, directory: string): void {
     fail("E_CONFIG_INVALID", "dag.maxPromptBytes must be a positive integer")
   if (!Number.isInteger(config.dag.maxResultBytes) || config.dag.maxResultBytes < 1)
     fail("E_CONFIG_INVALID", "dag.maxResultBytes must be a positive integer")
+  if (typeof config.docs.enabled !== "boolean") fail("E_CONFIG_INVALID", "docs.enabled must be a boolean")
+  if (typeof config.docs.category !== "string" || !(config.docs.category in config.categories))
+    fail("E_CONFIG_INVALID", `docs.category references unknown category ${String(config.docs.category)}`)
+  if (typeof config.team.enabled !== "boolean") fail("E_CONFIG_INVALID", "team.enabled must be a boolean")
+  if (!Number.isInteger(config.team.maxMembers) || config.team.maxMembers < 1 || config.team.maxMembers > 8)
+    fail("E_CONFIG_INVALID", "team.maxMembers must be an integer in 1..8")
+  if (!Number.isInteger(config.team.maxParallelMembers) || config.team.maxParallelMembers < 1 || config.team.maxParallelMembers > 8)
+    fail("E_CONFIG_INVALID", "team.maxParallelMembers must be an integer in 1..8")
+  if (!Number.isInteger(config.team.maxMessages) || config.team.maxMessages < 1 || config.team.maxMessages > 10000)
+    fail("E_CONFIG_INVALID", "team.maxMessages must be an integer in 1..10000")
+  if (!Number.isInteger(config.team.maxMessageBytes) || config.team.maxMessageBytes < 1024 || config.team.maxMessageBytes > 262144)
+    fail("E_CONFIG_INVALID", "team.maxMessageBytes must be an integer in 1024..262144")
+  if (!Number.isInteger(config.team.maxUnreadBytes) || config.team.maxUnreadBytes < config.team.maxMessageBytes)
+    fail("E_CONFIG_INVALID", "team.maxUnreadBytes must be an integer >= team.maxMessageBytes")
+  if (!Number.isInteger(config.team.maxWallClockMinutes) || config.team.maxWallClockMinutes < 1 || config.team.maxWallClockMinutes > 1440)
+    fail("E_CONFIG_INVALID", "team.maxWallClockMinutes must be an integer in 1..1440")
   if (typeof config.memory.enabled !== "boolean") fail("E_CONFIG_INVALID", "memory.enabled must be a boolean")
   if (config.memory.sync.enabled) fail("E_CONFIG_MEMORY_SYNC_UNSUPPORTED", "memory sync is not supported")
   if (!["project", "user", "both", "none"].includes(config.memory.scope))

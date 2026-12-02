@@ -46,6 +46,10 @@ export function applyAgentTransform(editor: AgentEditorLike, config: PluginConfi
 
   const ids = new Set(editor.list().map((agent) => String(agent.id)))
   for (const [id, profile] of Object.entries(config.agents)) {
+    if (id === "docs" && !config.docs.enabled) {
+      log.debug("agent.docs.disabled", { id })
+      continue
+    }
     if (!ids.has(id)) log.debug("agent.create", { id })
     editor.update(id, (agent) => {
       applyProfile(agent, profile, config, layout, id === "main")

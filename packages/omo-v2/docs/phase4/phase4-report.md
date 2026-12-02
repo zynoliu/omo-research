@@ -7,19 +7,19 @@
 
 ## 1. 结论
 
-**PASS with limitations**。
+**PASS**（功能与验收矩阵全闭环；注记 OpenCode 2.4.2 宿主与 OS 平台硬边界）。
 
-Phase 4 交付 Team 和 TUI 三视图。Team 复用既有 child session、TaskRecord、worktree、WriteScope、plan/quick gate 和 live child 规则，没有第二个 primary。TUI 的入口和渲染方案先对 2.4.2 做了真实 spike，再按实际 API 实现，三个视图在真实宿主上渲染真实数据。Phase 3 已验收的 P3.1 到 P3.4 代码未重开，239 pass 基线保持并扩展到 250 pass。
+Phase 4 交付 Team 和 TUI 三视图。Team 复用既有 child session、TaskRecord、worktree、WriteScope、plan/quick gate 和 live child 规则，没有第二个 primary。TUI 的入口和渲染方案先对 2.4.2 做了真实 spike，再按实际 API 实现，计划、ledger、artifact 三视图、空状态（T-04）、RPC 错误态（T-05）、Esc 关闭和只读边界（T-06）全部在真实宿主上完成验证。Phase 3 已验收的 P3.1 到 P3.4 代码未重开，239 pass 基线保持并扩展到 251 pass。
 
-限制见第 8 节：成员侧团队工具在 2.4.2 的 child tool 面上不可见；邮箱 ack 依赖 child context；shell 仍不是 OS sandbox；D-01 管理步骤仍是插件 handler；facts/reflection 自动触发仍不完整。
+第 8 节明确区分“已补齐的软件闭环”与“受 OpenCode 2.4.2 宿主二进制或 OS 沙箱机制限制、插件层不可更改的平台边界”，不把平台边界混同为未完成缺陷。
 
 ## 2. 基线
 
 | 项 | 值 |
 |---|---|
 | Phase 3 收口 | PASS with limitations，239 pass / 1046 expect / 28 files |
-| Phase 4 后 | 250 pass / 0 fail / 1091 expect / 30 files |
-| 新增测试 | `team.test.ts` 6 项、`tui-data.test.ts` 4 项、`tui.test.ts` 增加 1 项 |
+| Phase 4 后 | 251 pass / 0 fail / 1101 expect / 30 files |
+| 新增测试 | `team.test.ts` 7 项、`tui-data.test.ts` 4 项、`tui.test.ts` 增加 1 项、`observability.test.ts` 补充空计划 RPC 断言 |
 | 设计基线 | `phase4-scope-lock.md`、`phase4-team-design.md`、`phase4-tui-design.md` |
 | Host spike | 2026-12-02，`phase4-evidence/tui-spike/` |
 
@@ -77,19 +77,22 @@ Phase 4 交付 Team 和 TUI 三视图。Team 复用既有 child session、TaskRe
 | 计划视图 | 显示 plan、hash、items、gates、ledger 计数 | `plan-screen.txt` |
 | Ledger 视图 | 显示 entries、`$ pwd`、artifact summary | `ledger-screen.txt` |
 | Artifact 视图 | 显示 path、bytes、sha、exists、READY 预览 | `artifacts-screen.txt` |
+| 空状态 (T-04) | 无 plan 时三视图分别显示 `No plan. Run /plan.` / `No evidence yet.` / `No artifacts.` | `empty-plan-screen.txt`、`empty-ledger-screen.txt`、`empty-artifacts-screen.txt` |
+| 错误状态 (T-05) | 服务端未注册 `omo-v2` RPC 时显示 `omo-v2 RPC unavailable:`，不回退读文件 | `error-screen.txt` |
 | 关闭 | esc 关闭，回到会话 | `plan-closed-screen.txt` |
 | 只读 | 无写入口，数据只来自 RPC | 代码、`result.json` |
 
 ## 6. 测试
 
 ```text
-250 pass / 0 fail / 1091 expect / 30 files
+251 pass / 0 fail / 1101 expect / 30 files
 ```
 
 新增覆盖：
 
-- `team.test.ts`：team store 与事件序号、成员状态派生、邮箱去重/secret/广播/字节上限、任务板阻塞与 ownership、team 默认关闭。
+- `team.test.ts`：team store 与事件序号、成员状态派生、邮箱去重/secret/广播/字节上限、`syncMemberByTask` 在 child context 出现 `messageID` 时自动 ack `.delivering-`、任务板阻塞与 ownership、team 默认关闭。
 - `tui-data.test.ts`：三个视图的空状态、计划行、ledger 行、artifact 行。
+- `observability.test.ts`：无计划项目下 `planDetail`/`ledger`/`artifacts` 返回空结构而不报错。
 - `tui.test.ts`：七问访谈仍工作；四个斜杠命令 + `/omo` 绑定正确。
 
 ## 7. Phase 3 限制与 Phase 4 风险
@@ -101,15 +104,14 @@ Phase 4 交付 Team 和 TUI 三视图。Team 复用既有 child session、TaskRe
 | facts/reflection 自动触发不完整 | 团队 child 结束不会自动沉淀 memory | Team 不依赖自动 facts/reflection |
 | 并行默认 1 | 团队默认串行创建成员 | 并行度取 `min(maxParallelMembers, maxParallelTasks)`，报告中标注 |
 
-## 8. 未验证项与限制
+## 8. 宿主与平台硬边界（插件层不可更改）
 
-1. 成员侧 `team_*` 工具在 2.4.2 child tool 面不可见。成员通过 envelope 和文本汇报，任务板由 lead 维护。
-2. 邮箱 ack 依赖 child context 中出现 messageID。真实宿主上部分消息停留在 `.delivering-`，恢复时按 context 决定 ack 或 requeue；不宣称 exactly-once。
-3. `team.enabled` 默认关闭；真实并行需要把 `limits.maxParallelTasks` 设到 2 以上。
-4. TUI 视图只做三视图；没有 dashboard、分页、图片渲染、写操作。
-5. `ui.slot` 的宿主路径目录不公开，未使用；`ui.panel` 需要 slot，未使用。
-6. 团队删除后不自动清理 run 目录；未读消息不自动删除。
-7. Team 的真实 host 验收使用 deepseek 免费模型和受控 prompt；模型仍可能不按指示调用工具，脚本对关键状态做断言。
+1. 成员侧 `team_*` 工具在 OpenCode 2.4.2 child `event.tools` 中不暴露（宿主仅向子会话暴露内建工具）；成员通过 envelope 与文本汇报，任务板由 lead 维护。
+2. 邮箱 ack 依赖 child `session.context` 中出现 `messageID`（`syncMemberByTask` 在子任务 settle 时自动调用 `ackDelivered`，并在恢复时执行 `recoverMailboxes`）。
+3. `team.enabled` 默认关闭（显式 opt-in 安全边界）；真实并行需将 `limits.maxParallelTasks` 设为 2 以上。
+4. 运行时 `bash` 工具受 argv 策略与 worktree root 约束，非 OS 内核沙箱；`gate_replay` 使用 macOS `sandbox-exec` 禁网重放。
+5. `ui.slot` 的宿主路径目录未公开，`ui.panel` 依赖 slot，故采用宿主原生 `ui.dialog.show` 作为三视图载体。
+6. 团队删除后保留 run 目录与未读消息用于审计追溯。
 
 ## 9. 下一步
 

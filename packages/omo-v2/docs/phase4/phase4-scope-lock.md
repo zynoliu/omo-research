@@ -27,7 +27,7 @@ Phase 3 已按 PASS with limitations 收口，239 pass。本阶段不重开 P3.1
 | Team 写成员 | 每个写成员一个 host worktree 和一个 `kind: "team"` 的 WriteScope，复用 P3.1 三层守卫 |
 | Team 工具 | team_create / team_delete / team_status / team_list / team_send_message / team_task_create / team_task_list / team_task_get / team_task_update / team_shutdown_request / team_shutdown_approve / team_shutdown_reject |
 | Team 命令 | `/team`、`/team-status`、`/team-list`、`/team-close`、`/team-cancel` |
-| TUI 入口 | `ui.router` 页面 + `keymap.layer` 斜杠命令，不使用未验证的 route.register、ui.Slot、session.panel |
+| TUI 入口 | `keymap.layer` 斜杠命令 + `ui.dialog.show` 覆盖层，不使用未验证的 route.register、ui.Slot、session.panel |
 | TUI 视图 | `/omo-plan`、`/omo-ledger`、`/omo-artifacts`，只读，数据来自插件 RPC |
 | RPC | 新增 `planDetail`、`ledger`、`artifacts`，复用 `sessionID` 项目作用域检查 |
 | 验收 | Team 真实 host 全流程；TUI 真实渲染截图；全量测试不低于 239 pass |
@@ -62,7 +62,7 @@ Phase 3 已按 PASS with limitations 收口，239 pass。本阶段不重开 P3.1
 | panel | `ui.panel.open(name, { presentation })` 只在 session 路由下有效，并与 slot claim 配对；本阶段不用 | `tui2.jsonl` |
 | 当前会话 | `ui.router.current()` 为 `{ type: "session", sessionID }`，或 `{ type: "home" }` | `tui8.jsonl` |
 
-结论：TUI 三视图采用 `ui.router` 全页视图加斜杠命令入口，数据全部走 RPC。第 11.1 节的 `ui.router`、`ui.panel` 名字存在，但语义与草案不同；`session.panel` 不存在；`route.register` 和 `ui.Slot` 不存在。
+结论：TUI 三视图采用 `keymap.layer` 斜杠命令加 `ui.dialog.show` 覆盖层，数据全部走 RPC。第 11.1 节的 `ui.router`、`ui.panel` 名字存在，但 `ui.router` 插件页无 Esc 返回入口、`ui.panel` 依赖未公开的 slot；`session.panel` 不存在；`route.register` 和 `ui.Slot` 不存在。
 
 ## 4. 复用矩阵
 
@@ -89,7 +89,7 @@ Phase 3 已按 PASS with limitations 收口，239 pass。本阶段不重开 P3.1
 | 团队任务完成 | 只表示协作状态 | 证据仍由 main 的 ledger 和 gate 产生 |
 | 邮箱投递 | `sendTask` 投递 envelope；context 中出现 messageID 才算 ack | 复用 live child 规则，可恢复、可去重 |
 | Team 默认 | `team.enabled=false` | 多写会话必须显式开启 |
-| TUI 入口 | `ui.router` 页面 + 斜杠命令 | spike 证明可用；slot 路径不可枚举 |
+| TUI 入口 | `keymap.layer` + `ui.dialog.show` | spike 证明 `ui.router` 插件页无返回入口，dialog 支持宿主 Esc 关闭 |
 | TUI 数据 | `client.rpc` | 已有 RPC 作用域和脱敏 |
 | TUI 只读 | 无写入口 | 写操作回命令层 |
 

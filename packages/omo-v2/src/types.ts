@@ -101,6 +101,19 @@ export type PluginConfig = {
     maxResultBytes: number
     retentionDays: number
   }
+  docs: {
+    enabled: boolean
+    category: string
+  }
+  team: {
+    enabled: boolean
+    maxMembers: number
+    maxParallelMembers: number
+    maxMessages: number
+    maxMessageBytes: number
+    maxUnreadBytes: number
+    maxWallClockMinutes: number
+  }
   memory: {
     enabled: boolean
     scope: "project" | "user" | "both" | "none"
@@ -460,6 +473,8 @@ export type OmoSessionMeta = {
   memoryCommit?: string
   memoryTurns?: number
   readOnly?: boolean
+  teamRunID?: string
+  teamMemberName?: string
 }
 
 export type HostSession = {

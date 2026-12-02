@@ -29,7 +29,7 @@
 | `E_OUTPUT_MISSING` | 回执到达但没有 result 摘要 | 看 child session 是否真的结束 |
 | `E_MODEL_UNAVAILABLE` | 模型不可用 | 换模型/fallback |
 | `E_MODEL_QUOTA` | provider 余额/配额不足 | 切 fallback 或充值，不是模型不存在 |
-| `E_PERMISSION_DENIED` | 控制面写入、main 写业务文件、子会话调控制工具 | 用 `task`/`/quick` 或对应命令 |
+| `E_PERMISSION_DENIED` | 控制面写入、main 写业务文件、子会话调控制工具、docs 写非文档路径 | 用 `task`/`/quick` 或对应命令；docs 只写 `docs/**`、`README.md`、`CHANGELOG.md`、`AGENTS.md` |
 | `E_SHELL_POLICY` | shell argv/flag/路径被拒 | 改用允许的只读命令或配置的 verificationCommands |
 | `E_STORAGE_LOCKED` | 文件锁被占用 | 等 stale 清理或检查 `.omo/locks` |
 | `E_STORAGE_CORRUPT` | 持久 JSON 损坏 | 从备份/事件重建 |
@@ -38,6 +38,8 @@
 | `E_WRITE_SCOPE_EXPIRED` | scope TTL 已过，或 TTL 内已过期才被消费 | 新建 scope；不要把过期 scope 当成仍有效 |
 | `E_WRITE_SCOPE_PATH` | 写目标或 patch 目标解析后落在 scope worktree 之外（含 symlink 逃逸） | 只写 scope worktree 内的路径；不要用 symlink 绕过 |
 | `E_DAG_WRITE_SCOPE_REQUIRED` | DAG 写节点没声明 `worktree: true`，或调用方传入 `writeScope`/`allowedRoots`/`worktree` | 写节点必须声明 `worktree: true`；scope 由 main 内部创建 |
+| `E_DOCS_WORKTREE_REQUIRED` | docs 任务没有 `worktree: true` | docs 只写 worktree 内的文档；由 main 用 `task({ agent: "docs", ..., worktree: true })` 重新派发 |
+| `E_ROUTE_NO_TARGET` | `docs.enabled=false` 时调用 docs agent，或 agent/category 未知 | 打开 docs 或改用 `agent: "executor"` + `category: "writing"` |
 | `E_EVIDENCE_MISSING` | PASS 没有 artifact summary、空文件、hash 不符、命令失败 | 补真实 artifact/命令或改判 FAIL |
 
 ## shell 被拒
@@ -50,7 +52,7 @@ Phase 1 的 shell 是 argv 级守卫，不是 shell 解释器：
 - 拒绝 `git branch` 写参数、`sed w/W`、`sed -i`。
 - 所有路径 token realpath 后必须在项目或 worktree 内。
 
-需要跑验证时，把命令写进 `limits.verificationCommands`（exact argv）。execute 模式下 main 只允许这些 argv；executor 子会话有更宽的写 shell，但仍拒绝上面的破坏性参数。scoped WriteScope child 使用 `verify` profile，只允许 exact verificationCommands 和只读命令；`bun run`/`bun x` 只有作为 exact verification command 才可执行，普通脚本命令会被 `E_SHELL_POLICY` 拒绝。
+需要跑验证时，把命令写进 `limits.verificationCommands`（exact argv）。execute 模式下 main 只允许这些 argv；executor 子会话有更宽的写 shell，但仍拒绝上面的破坏性参数。scoped WriteScope child 使用 `verify` profile，只允许 exact verificationCommands 和只读命令；`bun run`/`bun x` 只有作为 exact verification command 才可执行，普通脚本命令会被 `E_SHELL_POLICY` 拒绝。docs child 同样使用 `verify` profile；它没有 executor 的写 shell。
 
 ## 计划模式写不了业务文件
 

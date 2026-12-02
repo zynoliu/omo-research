@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { existsSync, mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import tuiPlugin, { createTuiPlan } from "../../src/tui"
+import { createTuiPlan, runInterview, tuiCommands } from "../../src/tui-plan"
 
 describe("TUI plan interview", () => {
   test("submits the seven-field form to a stable plan draft", () => {
@@ -22,27 +22,37 @@ describe("TUI plan interview", () => {
     expect(plan.meta.objective).toContain("Ship the plan interview form")
   })
 
-  test("wires the slash command through seven native prompt steps", async () => {
+  test("runs the seven native prompt steps and writes one draft", async () => {
     const project = mkdtempSync(join(tmpdir(), "omo-tui-flow-"))
     const prompts: Array<{ title: string; description?: string }> = []
     const answers = ["goal", "none", "readonly", "current", "approach", "accepted", "risk"]
-    let layer: any
     const context = {
       location: { directory: project },
       data: { location: { default: () => ({ directory: project }) } },
-      keymap: { layer: (factory: () => any) => { layer = factory() } },
       ui: {
-        dialog: { prompt: async (options: { title: string; description?: string }) => { prompts.push(options); return answers[prompts.length - 1] } },
+        dialog: { prompt: async (options: { title: string; description?: string }) => {
+          prompts.push(options)
+          return answers[prompts.length - 1]
+        } },
         toast: { show: () => undefined },
       },
     }
-    ;(tuiPlugin as any).setup(context)
-    const command = layer.commands[0]
-    expect(command.slash.name).toBe("plan-form")
-    await command.run()
+    await runInterview(context)
     expect(prompts).toHaveLength(7)
     expect(prompts[0]?.title).toBe("Plan interview 1/7")
     const plans = [...new Bun.Glob(".omo/plans/*.md").scanSync({ cwd: project })]
     expect(plans.length).toBe(1)
+  })
+
+  test("wires the plan form and the three read-only views as slash commands", () => {
+    const opened: string[] = []
+    const commands = tuiCommands({ interview: () => undefined, open: (kind) => opened.push(kind) })
+    const slashed = commands.filter((command) => "slash" in command)
+    expect(slashed[0]?.slash.name).toBe("plan-form")
+    expect(slashed.map((command) => command.slash.name)).toEqual(["plan-form", "omo-plan", "omo-ledger", "omo-artifacts", "omo"])
+    slashed[1]?.run()
+    slashed[2]?.run()
+    slashed[3]?.run()
+    expect(opened).toEqual(["plan", "ledger", "artifacts"])
   })
 })

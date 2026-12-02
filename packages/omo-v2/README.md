@@ -11,10 +11,13 @@ OpenCode V2 的 OmO 插件 Phase 1 walking skeleton。目标是把 OmO 的计划
 - 计划：YAML frontmatter 计划文件、canonical `planHash`、项目内 `.omo/approvals/<planID>.json` 批准权威。
 - 任务：`task` 工具通过公开 `session.create({parentID})` + `session.prompt({resume:true})` 创建子会话；TaskRecord 状态机与 TaskEvent 可重放。child 结束后停在 `waiting`，main 必须用 `task_complete` 绑定同 task 的 PASS ledger 才进入 `succeeded`，或用 `task_fail` 记 `failed`。
 - 评审角色：`plan-consultant`、`plan-reviewer`、`code-reviewer`、`qa`、`gate` 全部是只读 subagent；`review_report` 把报告写到 `.omo/artifacts/reviews`。`/review` 进入真正只读的 review 模式并启动 `code-reviewer`，报告落盘后才能作为 plan task 的 merge 输入。
+- Docs：`docs` subagent 只读源码、只写文档路径；与 executor 的写权限边界不同，因此按 tool 边界使用独立 agent，而不是 writing category。
 - 执行：per-plan boulder、lease、bootEpoch、idle/failure/interrupt continuation、task-running 守卫、goal RPC 仲裁。
 - 证据：严格 ledger（PASS 必须有 artifact summary 与可重放命令）、失败 attempt 保留、`test/no-false-success.ts` 重放。
 - 权限：控制面对模型文件工具 deny；shell argv 守卫；内置 `subagent` 不可用，只能走 `task`。
 - 恢复：完整对账 `running`/`waiting`/`spawning`/终态；terminal child 只回 `waiting`，missing child 标 `lost`，busy 保持 `running`，idle 回 `waiting`。反向 orphan 会从带 `omo.taskID`/`spawnToken` 的项目内 child 重建 `orphan` TaskRecord；worktree 先写 `.recovery` 快照并保留 dirty 状态；旧 bootEpoch/过期 lease 只标 boulder `resumeRequired`，不自动续跑、不自动成功。
+- Team：`team.enabled=false` 默认关闭。开启后 main 用 `/team` + `team_create` 创建最多 4 个成员，成员都是普通 TaskRecord child；写成员强制 host worktree 和 `kind: "team"` WriteScope，读成员可以直接运行。邮箱用文件 inbox + `.delivering-` + processed，按 messageID 去重，投递复用 `sendTask`。成员终态只从 TaskRecord 派生，团队任务板不是证据。
+- TUI 三视图：`/omo-plan`、`/omo-ledger`、`/omo-artifacts` 以 `ui.dialog.show` 打开只读视图，数据来自 `planDetail`/`ledger`/`artifacts` RPC，`esc` 关闭。
 
 ## 安装（本地）
 
@@ -51,7 +54,7 @@ cd /your/project
 opencode --standalone debug agents
 ```
 
-期望：`main` 是唯一可见 primary；`build`、`plan` 不可见；`executor`、`explore`、`librarian`、`oracle`、`plan-consultant`、`plan-reviewer`、`code-reviewer`、`qa`、`gate` 存在。若仍看到 `build`/`plan` 可见，说明插件没有成功 setup，先看 `.omo/state/config-error.json`。
+期望：`main` 是唯一可见 primary；`build`、`plan` 不可见；`executor`、`docs`、`explore`、`librarian`、`oracle`、`plan-consultant`、`plan-reviewer`、`code-reviewer`、`qa`、`gate` 存在。若仍看到 `build`/`plan` 可见，说明插件没有成功 setup，先看 `.omo/state/config-error.json`。
 
 ## 最小使用
 
@@ -147,9 +150,39 @@ curl -u opencode:<password> -X POST http://127.0.0.1:<port>/api/session/<sid>/co
 - 失败策略为 continue-independent：失败节点的下游 skipped，独立节点继续；run 终态 failed 不自动关闭 active scope，便于显式 retry；completed/cancelled 关闭 scope。user_stop pause 停止 admission、保留 child、要求匹配的 pauseSeq；session shutdown 只停 admission，重启后 reattach。
 - 节点 completed 只表示 child 正常结束，**不表示工作已验证**；main 仍需读结果、跑验证、写 PASS ledger 和五道门。控制面 `.omo/dag` 对模型文件工具 deny。
 
+## Phase 3 P3.4 Docs
+
+- `docs` 是普通 subagent，不在 primary roster 里；它只读源码，只写 `docs/**`、`README.md`、`CHANGELOG.md`、`AGENTS.md`，产品源码、测试、配置和控制面都写不了。
+- `docs.enabled` 默认 true，`docs.category` 默认 `writing`；项目级只能把 `docs.enabled` 设为 false 或把 category 指向已知 category。关闭后 `task({ agent: "docs" })` 返回 `E_ROUTE_NO_TARGET`。
+- docs 任务必须 `worktree: true`，否则 `spawnTask` 在创建 child 前返回 `E_DOCS_WORKTREE_REQUIRED`；仍走现有 plan/quick gate、TaskRecord、ledger 和 worktree merge，不获得通用写权限。
+- 第一层是 agent permissions：`edit *` deny，再 allow 文档路径，控制面 deny 最后覆盖；第二层是 `tool.execute.before` 的 `guardDocsWriteTool`，按 child 的 worktree cwd 解析真实路径，越界、symlink 逃逸和控制面写入返回 `E_PERMISSION_DENIED`。
+- docs 的 shell 是 `verify` profile：只允许只读命令和 `limits.verificationCommands` 的 exact argv；`bun run build`、`bun x`、`mkdir` 等返回 `E_SHELL_POLICY`。
+- docs 子会话的工具面无 `task`、`subagent`、`browser`、`question`；需要改源码时停止并报告 main，不越权。
+
+## Phase 4 Team
+
+`team.enabled=false` 时团队工具和命令不注册。开启后：
+
+- `/team <request>` 创建 planning TeamRecord，`team_create` 创建成员。成员是一个普通 `TaskRecord` child；不能继续 spawn，深度仍为 1，没有第二个 primary。
+- 写成员自动获得 host worktree 和 `kind: "team"` 的 WriteScope（runID=teamRunID，nodeID=成员名，maxTasks=1）；写越界由 P3.1 的 permissions / tool hook / shell guard 三层拒绝。读成员不带 scope。
+- 邮箱写在 `.omo/team/<run>/inbox/<member>/`，发送时按 messageID 去重；投递用现有 `sendTask`，不新开 session；`.delivering-` 在恢复时按 child context 判断 ack 或 requeue。
+- 成员状态由 TaskRecord 派生：child 成功只到 `waiting`，main 写 PASS ledger 并 `task_complete` 后才是 `completed`。团队任务板 completed 只表示成员声称完成。
+- `/team-status`、`/team-list`、`/team-close`、`/team-cancel` 管理生命周期；关闭前要求任务终态、无 active 成员，写 `closure.json`。
+- `.omo/team` 属于控制面，模型文件工具 deny。
+
+## Phase 4 TUI 视图
+
+真实 2.4.2 的 `ui.router` 可以渲染插件页，但插件页没有返回入口；宿主按键在插件页上不生效。因此三个视图用 `ui.dialog.show` 覆盖层实现，`esc` 由宿主 dialog 栈关闭：
+
+- `/omo-plan`：plan、progress、items、五门状态。
+- `/omo-ledger`：ledger attempts、commands、artifact summaries、replay。
+- `/omo-artifacts`：artifact path、sha256、bytes、exists、文本预览。
+
+视图只读，数据只来自 `omo-v2` RPC，不直接读项目文件，不提供 approve/execute/replay/delete 入口。
+
 ## 不包含
 
-team、TUI 计划/ledger/artifact 视图、docs 独立 agent（P3.4）、todo-runner、完整 dashboard TUI、npm 发布；独立的计划访谈 TUI 表单已包含在 `omo-v2/tui`。
+team 的嵌套与 depth 2、跨设备同步、TUI 写操作、todo-runner、完整 dashboard TUI、npm 发布；独立的计划访谈 TUI 表单和三个只读视图已包含在 `omo-v2/tui`。
 
 ## 文档
 
@@ -166,4 +199,4 @@ bun test
 bun test/no-false-success.ts <project> <plan-slug>
 ```
 
-`bun test` 覆盖 config、router、permissions、shell、plan、task、terminal、evidence、worktree、gates、recovery 和 review roles。`no-false-success` 读取项目 ledger 与 TaskRecord，任何 PASS 缺 artifact/命令、`succeeded` 缺 result/evidence/evidenceID，或任务假成功都会以非零退出。
+`bun test` 覆盖 config、router、permissions、shell、plan、task、terminal、evidence、worktree、gates、recovery、review roles、memory、DAG 和 docs。`no-false-success` 读取项目 ledger 与 TaskRecord，任何 PASS 缺 artifact/命令、`succeeded` 缺 result/evidence/evidenceID，或任务假成功都会以非零退出。

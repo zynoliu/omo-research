@@ -75,6 +75,12 @@ export async function stopServer(name: string): Promise<void> {
     }
     await Bun.sleep(100)
   }
+  try {
+    process.kill(server.pid, 0)
+    process.kill(server.pid, "SIGKILL")
+  } catch {
+    return
+  }
 }
 
 export async function api<T = unknown>(

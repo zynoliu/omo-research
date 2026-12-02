@@ -9,6 +9,12 @@ import { TaskStore } from "./task"
 import type { TaskRecord } from "./types"
 import { readBoulder } from "./execute"
 import { readProgress, resolvePlan } from "./plan"
+import { listLedger } from "./evidence"
+import { gateStatus, listReplayRecords } from "./gates"
+import { existsSync, readFileSync, statSync } from "node:fs"
+import { realOrResolved, within } from "./util/paths"
+import { TeamStore } from "./team/store"
+import { OMO_RPC } from "./rpc-definition"
 
 export function projectLogger(layout: Layout): Logger {
   const extra = process.env.OMO_V2_LOG
@@ -32,60 +38,7 @@ export type ObservabilityDeps = {
   log: Logger
 }
 
-const sessionSchema = {
-  type: "object",
-  properties: { sessionID: { type: "string" } },
-  required: ["sessionID"],
-  additionalProperties: false,
-} as const
-
-const objectSchema = { type: "object", additionalProperties: true } as const
-
-export const OBSERVABILITY_RPC = {
-  id: "omo-v2",
-  methods: {
-    status: { input: sessionSchema, output: objectSchema },
-    tasks: {
-      input: {
-        type: "object",
-        properties: { sessionID: { type: "string" }, status: { type: "string" } },
-        required: ["sessionID"],
-        additionalProperties: false,
-      },
-      output: objectSchema,
-    },
-    task: {
-      input: {
-        type: "object",
-        properties: { sessionID: { type: "string" }, taskID: { type: "string" } },
-        required: ["sessionID", "taskID"],
-        additionalProperties: false,
-      },
-      output: objectSchema,
-    },
-    plan: { input: sessionSchema, output: objectSchema },
-    boulder: {
-      input: {
-        type: "object",
-        properties: { sessionID: { type: "string" }, planID: { type: "string" } },
-        required: ["sessionID"],
-        additionalProperties: false,
-      },
-      output: objectSchema,
-    },
-    mode: { input: sessionSchema, output: objectSchema },
-    events: {
-      input: {
-        type: "object",
-        properties: { sessionID: { type: "string" }, since: { type: "string" }, limit: { type: "number" } },
-        required: ["sessionID"],
-        additionalProperties: false,
-      },
-      output: objectSchema,
-    },
-  },
-  events: { changed: { input: objectSchema, output: objectSchema } },
-} as const
+export { OMO_RPC as OBSERVABILITY_RPC } from "./rpc-definition"
 
 function taskCounts(tasks: TaskRecord[]): Record<string, number> {
   return tasks.reduce<Record<string, number>>((counts, task) => {
@@ -141,6 +94,16 @@ async function planSnapshot(deps: ObservabilityDeps, meta: ReturnType<typeof met
     return { plan: plan.meta, planHash: plan.hash, path: plan.path, progress }
   } catch (error) {
     return { plan: null, error: String(error) }
+  }
+}
+
+function resolveOptionalPlan(layout: Layout, planPath?: string, planID?: string) {
+  try {
+    return resolvePlan(layout, planPath, planID)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    if (!planPath && !planID && message.includes("E_PLAN_MISSING")) return null
+    throw error
   }
 }
 
@@ -240,13 +203,162 @@ export function createObservabilityHandlers(deps: ObservabilityDeps): Record<str
           .map((event) => ({ ...event, data: redact(event.data ?? {}) }))
         return { sessionID: input.sessionID, events, count: events.length, since: since ?? null }
       }),
+    planDetail: (input) =>
+      invoke("planDetail", input, async () => {
+        const session = await scopedSession(deps, input.sessionID)
+        const meta = metaOf(session)
+        const plan = resolveOptionalPlan(deps.layout, meta.planPath, input.planID ?? meta.planID)
+        if (!plan) {
+          return { sessionID: input.sessionID, plan: null, planHash: null, path: null, progress: null, boulder: null, items: [], ledgerCount: 0 }
+        }
+        const progress = readProgress(deps.layout, plan.meta.slug)
+        const boulder = readBoulder(deps.layout, plan.meta.id)
+        const items = plan.meta.items.map((item) => {
+          const itemProgress = progress?.items[item.id]
+          let gates = null
+          try {
+            gates = gateStatus(deps.layout, plan, item.id)
+          } catch {
+            gates = null
+          }
+          return {
+            id: item.id,
+            title: item.title,
+            status: itemProgress?.status ?? "pending",
+            attempts: itemProgress?.attempts ?? 0,
+            evidenceIDs: itemProgress?.evidenceIDs ?? [],
+            acceptance: item.acceptance,
+            description: item.description,
+            gates,
+          }
+        })
+        return {
+          sessionID: input.sessionID,
+          plan: plan.meta,
+          planHash: plan.hash,
+          path: plan.path,
+          progress,
+          boulder: boulder
+            ? { status: boulder.status, currentItemID: boulder.currentItemID ?? null, resumeRequired: boulder.resumeRequired ?? false, stopReason: boulder.stopReason ?? null }
+            : null,
+          items,
+          ledgerCount: listLedger(deps.layout, plan.meta.slug).length,
+        }
+      }),
+    ledger: (input) =>
+      invoke("ledger", input, async () => {
+        const session = await scopedSession(deps, input.sessionID)
+        const meta = metaOf(session)
+        const plan = resolveOptionalPlan(deps.layout, meta.planPath, input.planID ?? meta.planID)
+        if (!plan) return { sessionID: input.sessionID, entries: [], count: 0 }
+        const limit = Math.min(Math.max(Number.isFinite(input.limit) ? Number(input.limit) : 100, 1), 500)
+        const entries = listLedger(deps.layout, plan.meta.slug)
+          .filter((entry) => !input.itemID || entry.planItemID === input.itemID)
+          .slice(-limit)
+          .map((entry) => ({
+            id: entry.id,
+            planItemID: entry.planItemID ?? null,
+            attempt: entry.attempt,
+            verdict: entry.verdict,
+            summary: redact(entry.summary),
+            createdAt: entry.createdAt,
+            commands: entry.evidence.commands,
+            artifactSummaries: entry.evidence.artifactSummaries,
+            replays: listReplayRecords(deps.layout, plan.meta.slug, entry.planItemID),
+          }))
+        return { sessionID: input.sessionID, entries, count: entries.length }
+      }),
+    artifacts: (input) =>
+      invoke("artifacts", input, async () => {
+        const session = await scopedSession(deps, input.sessionID)
+        const meta = metaOf(session)
+        const plan = resolveOptionalPlan(deps.layout, meta.planPath, input.planID ?? meta.planID)
+        if (!plan) return { sessionID: input.sessionID, artifacts: [], count: 0 }
+        const limit = Math.min(Math.max(Number.isFinite(input.limit) ? Number(input.limit) : 100, 1), 200)
+        const seen = new Set<string>()
+        const artifacts: Record<string, unknown>[] = []
+        for (const entry of listLedger(deps.layout, plan.meta.slug)) {
+          if (input.itemID && entry.planItemID !== input.itemID) continue
+          if (input.taskID && entry.taskID !== input.taskID) continue
+          for (const summary of entry.evidence.artifactSummaries) {
+            if (seen.has(summary.artifactID)) continue
+            seen.add(summary.artifactID)
+            const path = summary.summaryPath.startsWith("/") ? summary.summaryPath : realOrResolved(deps.layout.project, summary.summaryPath)
+            const inside = within(deps.layout.project, path)
+            const exists = existsSync(path)
+            let preview: string | undefined
+            let previewTruncated: boolean | undefined
+            if (exists && inside && statSync(path).isFile() && statSync(path).size <= 64 * 1024) {
+              try {
+                preview = String(redact(readFileSync(path, "utf8")))
+              } catch {
+                preview = undefined
+              }
+            } else if (exists) {
+              previewTruncated = true
+            }
+            artifacts.push({
+              artifactID: summary.artifactID,
+              summaryPath: summary.summaryPath,
+              kind: "file",
+              bytes: summary.bytes,
+              sha256: summary.sha256,
+              exists,
+              ...(summary.expiresAt ? { expiresAt: summary.expiresAt } : {}),
+              ...(preview !== undefined ? { preview } : {}),
+              ...(previewTruncated ? { previewTruncated } : {}),
+              planItemID: entry.planItemID ?? null,
+              taskID: entry.taskID ?? null,
+            })
+            if (artifacts.length >= limit) break
+          }
+          if (artifacts.length >= limit) break
+        }
+        return { sessionID: input.sessionID, artifacts, count: artifacts.length }
+      }),
+    teams: (input) =>
+      invoke("teams", input, async () => {
+        await scopedSession(deps, input.sessionID)
+        const teams = new TeamStore(deps.layout).listTeams().map((team) => ({
+          id: team.id,
+          name: team.name,
+          status: team.status,
+          members: team.members.length,
+          createdAt: team.createdAt,
+        }))
+        return { teams }
+      }),
+    team: (input) =>
+      invoke("team", input, async () => {
+        const session = await scopedSession(deps, input.sessionID)
+        const meta = metaOf(session)
+        const teamID = input.teamRunID ?? meta.teamRunID
+        if (!teamID) return { team: null, members: [], tasks: [] }
+        const store = new TeamStore(deps.layout)
+        const team = store.readTeam(teamID)
+        if (!team) return { team: null, members: [], tasks: [] }
+        return {
+          team,
+          members: store.listMembers(teamID).map((member) => ({
+            name: member.name,
+            status: member.status,
+            taskID: member.taskID ?? null,
+            childSessionID: member.childSessionID ?? null,
+            worktree: member.worktree ?? null,
+            writeScopeID: member.writeScopeID ?? null,
+            mailbox: member.mailbox,
+            error: member.error ?? null,
+          })),
+          tasks: store.listTasks(teamID),
+        }
+      }),
   }
 }
 
 export async function registerObservabilityRpc(deps: ObservabilityDeps): Promise<boolean> {
   const rpc = deps.ctx.rpc
   if (!rpc?.register) return false
-  await rpc.register(OBSERVABILITY_RPC, createObservabilityHandlers(deps))
-  deps.log.debug("rpc.registered", { id: OBSERVABILITY_RPC.id, methods: Object.keys(OBSERVABILITY_RPC.methods) })
+  await rpc.register(OMO_RPC, createObservabilityHandlers(deps))
+  deps.log.debug("rpc.registered", { id: OMO_RPC.id, methods: Object.keys(OMO_RPC.methods) })
   return true
 }

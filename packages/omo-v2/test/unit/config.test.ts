@@ -136,6 +136,25 @@ describe("config loading", () => {
     expect(() => loadConfig({ directory, env: projectEnv })).toThrow("E_CONFIG_PROJECT_WIDEN")
   })
 
+  test("docs defaults on and project config can only disable it", () => {
+    const directory = project()
+    const env = { OMO_V2_CONFIG_GLOBAL: join(directory, "missing.jsonc"), OMO_V2_VERIFICATION_COMMANDS: JSON.stringify([["bun", "test"]]) }
+    const defaults = loadConfig({ directory, env }).config
+    expect(defaults.docs).toEqual({ enabled: true, category: "writing" })
+    expect(defaults.docs.category in defaults.categories).toBe(true)
+
+    const base = join(directory, "global.jsonc")
+    writeJsonc(base, { limits: { verificationCommands: [{ argv: ["bun", "test"] }] } })
+    mkdirSync(join(directory, ".omo"), { recursive: true })
+    const projectEnv = { OMO_V2_CONFIG_GLOBAL: base }
+    writeFileSync(join(directory, ".omo", "omo-v2.jsonc"), JSON.stringify({ docs: { enabled: false } }))
+    expect(loadConfig({ directory, env: projectEnv }).config.docs.enabled).toBe(false)
+    writeFileSync(join(directory, ".omo", "omo-v2.jsonc"), JSON.stringify({ docs: { enabled: true } }))
+    expect(() => loadConfig({ directory, env: projectEnv })).toThrow("E_CONFIG_PROJECT_WIDEN")
+    writeFileSync(join(directory, ".omo", "omo-v2.jsonc"), JSON.stringify({ docs: { category: "missing" } }))
+    expect(() => loadConfig({ directory, env: projectEnv })).toThrow("E_CONFIG_INVALID")
+  })
+
   test("memory sync is unsupported and memory bounds are validated", () => {
     const directory = project()
     const env = { OMO_V2_CONFIG_GLOBAL: join(directory, "missing.jsonc") }

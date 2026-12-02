@@ -435,6 +435,8 @@ export type SpawnInternals = {
   nodeID?: string
   worktreePath?: string
   dagReadOnly?: boolean
+  teamRunID?: string
+  teamMemberName?: string
 }
 
 function writeScopeDeps(deps: TaskDeps): WriteScopeDeps {
@@ -523,6 +525,8 @@ export async function spawnTask(
   }
 
   const resolution = resolveRoute({ agent: input.agent, category: input.category, model: input.model }, config)
+  if (resolution.agent.id === "docs" && !input.worktree && !internals?.writeScopeID)
+    fail("E_DOCS_WORKTREE_REQUIRED", "docs tasks require worktree: true")
 
   try {
     await ctx.permission.assert({
@@ -585,6 +589,8 @@ export async function spawnTask(
           spawnToken,
           ...(scope ? { writeScopeID: scope.id, writeScopeWorktree: worktree } : {}),
           ...(internalsInput.dagReadOnly ? { readOnly: true } : {}),
+          ...(internalsInput.teamRunID ? { teamRunID: internalsInput.teamRunID } : {}),
+          ...(internalsInput.teamMemberName ? { teamMemberName: internalsInput.teamMemberName } : {}),
           ...(parentMeta.mode === "quick" && parentMeta.quickFiles ? { quickFiles: parentMeta.quickFiles } : {}),
           ...(resolution.category
             ? {

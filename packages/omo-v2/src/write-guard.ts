@@ -145,6 +145,7 @@ export async function guardWriteScopeTool(
 
 export function shellProfile(agent: string | undefined, mode: string): "read-only" | "verify" | "write" {
   if (agent === "main" || agent === undefined) return mode === "execute" ? "verify" : "read-only"
+  if (agent === "docs") return "verify"
   if (agent === "executor" || agent === "general") return "write"
   return "read-only"
 }

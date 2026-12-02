@@ -1,4 +1,5 @@
 import type { AgentProfile, CategoryProfile, ModelRef, PluginConfig } from "../types"
+import { TEAM_MAIN_TOOLS, TEAM_MEMBER_TOOLS } from "../team/constants"
 
 const model = (providerID: string, id: string, variant?: string): ModelRef => ({
   providerID,
@@ -37,7 +38,7 @@ export const defaultAgents: Record<string, AgentProfile> = {
     ].join("\n"),
     permissions: [allow("*", "*")],
     tools: {
-      allow: ["read", "grep", "glob", "shell", "skill", "webfetch", "task", "question", "todowrite", "command_record"],
+      allow: ["read", "grep", "glob", "shell", "skill", "webfetch", "task", "question", "todowrite", "command_record", ...TEAM_MAIN_TOOLS],
       deny: ["subagent"],
     },
   }),
@@ -59,6 +60,37 @@ export const defaultAgents: Record<string, AgentProfile> = {
     tools: {
       allow: ["read", "write", "edit", "shell", "grep", "glob", "skill", "webfetch", "todowrite", "command_record"],
       deny: ["subagent", "question", "browser"],
+    },
+  }),
+  docs: agent({
+    id: "docs",
+    name: "docs",
+    description: "Documentation writer. Reads source and writes only documentation paths.",
+    mode: "subagent",
+    model: DEFAULT_DEEP_MODEL,
+    fallback: [DEFAULT_EXECUTOR_MODEL],
+    phase: 3,
+    system: [
+      "You are the OmO V2 docs writer.",
+      "Read the source and the existing docs before writing.",
+      "You may write only docs, README, CHANGELOG and AGENTS markdown. You must not modify product source, tests, config, or control-plane files.",
+      "Run only read-only checks or the configured docs verification commands. Report the exact commands and artifacts.",
+      "If the task needs a source change, stop and report it to main; do not edit source.",
+    ].join("\n"),
+    permissions: [
+      allow("*"),
+      deny("edit"),
+      allow("edit", "docs/**"),
+      allow("edit", "README.md"),
+      allow("edit", "CHANGELOG.md"),
+      allow("edit", "AGENTS.md"),
+      deny("subagent"),
+      deny("question"),
+      deny("browser"),
+    ],
+    tools: {
+      allow: ["read", "grep", "glob", "shell", "skill", "write", "edit", "todowrite", "command_record"],
+      deny: ["subagent", "task", "question", "browser"],
     },
   }),
   explore: agent({
@@ -278,6 +310,19 @@ export function defaultConfig(projectDirectory: string): PluginConfig {
       maxPromptBytes: 262144,
       maxResultBytes: 262144,
       retentionDays: 7,
+    },
+    docs: {
+      enabled: true,
+      category: "writing",
+    },
+    team: {
+      enabled: false,
+      maxMembers: 4,
+      maxParallelMembers: 2,
+      maxMessages: 1000,
+      maxMessageBytes: 32 * 1024,
+      maxUnreadBytes: 256 * 1024,
+      maxWallClockMinutes: 120,
     },
     memory: {
       enabled: false,

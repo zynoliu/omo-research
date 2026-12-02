@@ -58,6 +58,7 @@ export function controlPathDeny(layout: Layout): PermissionRule[] {
     layout.scopes,
     layout.dag,
     layout.memory,
+    layout.team,
   ]
   return [
     ...directories.map((path) => ({
@@ -85,6 +86,7 @@ export function isControlPath(layout: Layout, candidate: string): boolean {
     layout.scopes,
     layout.dag,
     layout.memory,
+    layout.team,
   ]
   return (
     directories.some((path) => canonical === path || canonical.startsWith(path + "/")) ||
@@ -108,6 +110,7 @@ export function absoluteControlPathDeny(layout: Layout): PermissionRule[] {
     layout.scopes,
     layout.dag,
     layout.memory,
+    layout.team,
   ]
   return [
     ...directories.map((path) => ({ action: "edit", resource: `${path}/*`, effect: "deny" as const })),

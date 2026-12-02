@@ -19,6 +19,7 @@ import { createPlanFromInterview } from "./interview"
 import { recordCommand } from "./recorder"
 import { browserSurface } from "./browser"
 import { cancelTask, completeTask, failTask, resumeTask, sendTask, spawnTask, taskOutput, TaskStore } from "./task"
+import { syncMemberByTask } from "./team/lifecycle"
 
 export type ToolDeps = {
   ctx: HostContextLike
@@ -42,8 +43,8 @@ async function assertMain(deps: ToolDeps, context: { sessionID: string }): Promi
 
 async function assertCommandRecorder(deps: ToolDeps, context: { sessionID: string }): Promise<void> {
   const session = await getSession(deps.ctx, context.sessionID)
-  if (isChildSession(session) && !["executor", "general"].includes(session.agent ?? ""))
-    fail("E_PERMISSION_DENIED", "command_record is limited to main/executor")
+  if (isChildSession(session) && !["executor", "general", "docs"].includes(session.agent ?? ""))
+    fail("E_PERMISSION_DENIED", "command_record is limited to main/executor/docs")
 }
 
 async function assertGateOrMain(deps: ToolDeps, context: { sessionID: string }): Promise<void> {
@@ -188,6 +189,7 @@ export function registerTools(editor: ToolEditorLike, deps: ToolDeps): void {
     ) => {
       await assertMain(deps, context)
       const record = await completeTask(deps, input)
+      await syncMemberByTask({ ctx: deps.ctx, layout: deps.layout, config: deps.config, store: deps.store, log: deps.log, bootEpoch: deps.bootEpoch }, record.id).catch(() => undefined)
       return { output: summary(record), content: JSON.stringify(summary(record)) }
     },
   })
@@ -209,6 +211,7 @@ export function registerTools(editor: ToolEditorLike, deps: ToolDeps): void {
     ) => {
       await assertMain(deps, context)
       const record = await failTask(deps, input)
+      await syncMemberByTask({ ctx: deps.ctx, layout: deps.layout, config: deps.config, store: deps.store, log: deps.log, bootEpoch: deps.bootEpoch }, record.id).catch(() => undefined)
       return { output: summary(record), content: JSON.stringify(summary(record)) }
     },
   })
@@ -247,7 +250,7 @@ export function registerTools(editor: ToolEditorLike, deps: ToolDeps): void {
     name: "command_record",
     options: { codemode: false },
     description:
-      "Main/executor: run a verification command with a whitelisted child environment, capture full output, and return envHash/outputSha256/receiptID for ledger evidence.",
+      "Main/executor/docs: run a verification command with a whitelisted child environment, capture full output, and return envHash/outputSha256/receiptID for ledger evidence.",
     input: Schema.Struct({
       argv: Schema.Array(Schema.String),
       cwd: Schema.optional(Schema.String),

@@ -226,8 +226,8 @@ export async function createWriteScope(
   input: CreateWriteScopeInput,
 ): Promise<WriteScopeRecord> {
   if (!deps.config.writeScope.enabled) fail("E_WRITE_SCOPE", "write scopes are disabled by config")
-  if (input.kind !== "dag" && input.kind !== "memory")
-    fail("E_WRITE_SCOPE", `write scope kind ${input.kind} is not available in Phase 3`)
+  if (input.kind !== "dag" && input.kind !== "memory" && input.kind !== "team")
+    fail("E_WRITE_SCOPE", `write scope kind ${input.kind} is not available`)
   const parent = await deps.ctx.session.get({ sessionID: input.parentSessionID })
   if (isChildSession(parent)) fail("E_PERMISSION_DENIED", "a child session cannot create a write scope")
   assertSafeToken(input.runID, "runID")

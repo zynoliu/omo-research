@@ -12,6 +12,7 @@ import { TaskStore } from "./task"
 import { runContextHook, CONTROL_TOOLS } from "./context"
 import { guardShell } from "./shell"
 import { guardWriteScopeTool, shellScopeForSession, WRITE_TOOLS } from "./write-guard"
+import { guardDocsWriteTool } from "./docs"
 import { isControlPath } from "./permissions"
 import { canonicalRoot, realOrResolved } from "./util/paths"
 import { metaOf } from "./host"
@@ -33,6 +34,10 @@ import { DagStore } from "./dag/store"
 import { DagScheduler } from "./dag/scheduler"
 import { registerDagTools } from "./dag/tools"
 import { registerDagCommands } from "./dag/commands"
+import { registerTeamTools } from "./team/tools"
+import { registerTeamCommands } from "./team/commands"
+import { recoverTeams } from "./team/lifecycle"
+import { syncMemberByTask } from "./team/lifecycle"
 import type { HostContextLike } from "./host-types"
 import { isoNow } from "./util/json"
 
@@ -115,6 +120,8 @@ export default Plugin.define({
           registerMemoryTools(editor, { ctx: host, layout, config: loaded.config, log })
         if (loaded.config.dag.enabled)
           registerDagTools(editor, { ctx: host, layout, config: loaded.config, store, scheduler: dagScheduler as DagScheduler, log })
+        if (loaded.config.team.enabled)
+          registerTeamTools(editor, { ctx: host, layout, config: loaded.config, store, log, bootEpoch })
       })
 
       await ctx.command.transform((editor: any) => {
@@ -128,6 +135,7 @@ export default Plugin.define({
         })
         registerMemoryCommands(editor, { ctx: host, layout, config: loaded.config, store, log })
         registerDagCommands(editor, { ctx: host, layout, config: loaded.config, store, scheduler: dagScheduler as DagScheduler, log })
+        if (loaded.config.team.enabled) registerTeamCommands(editor, { ctx: host, layout, config: loaded.config, store, log, bootEpoch })
       })
 
       try {
@@ -143,6 +151,12 @@ export default Plugin.define({
       const session = await ctx.session.get({ sessionID: event.sessionID })
       const meta = metaOf(session as any)
       const mode = meta.mode ?? "main"
+
+      await guardDocsWriteTool({ ctx: host, layout, config: loaded.config, log }, session as any, {
+        agent: typeof event.agent === "string" ? event.agent : undefined,
+        tool: event.tool,
+        input,
+      })
 
       await guardWriteScopeTool({ ctx: host, layout, config: loaded.config, log }, session as any, {
         sessionID: event.sessionID,
@@ -377,6 +391,10 @@ export default Plugin.define({
                 await finalizeFactsTask({ ctx: host, layout, config: loaded.config, store, log }, record.id).catch((error) =>
                   log.debug("memory.facts.finalize.error", { taskID: record.id, error: errorMessage(error) }),
                 )
+                if (loaded.config.team.enabled)
+                  await syncMemberByTask({ ctx: host, layout, config: loaded.config, store, log, bootEpoch }, record.id).catch((error) =>
+                    log.debug("team.member.sync.error", { taskID: record.id, error: errorMessage(error) }),
+                  )
                 if (dagScheduler)
                   await dagScheduler.advanceTask(record.id).catch((error) =>
                     log.debug("dag.task.advance.error", { taskID: record.id, error: errorMessage(error) }),
@@ -427,6 +445,12 @@ export default Plugin.define({
               return []
             })
           : []
+        const teamRecovery = loaded.config.team.enabled
+          ? await recoverTeams({ ctx: host, layout, config: loaded.config, store, log, bootEpoch }).catch((error) => {
+              log.debug("team.recover.error", { error: errorMessage(error) })
+              return []
+            })
+          : []
         const recoveryPath = writeRecoverySummary(layout, {
           at: isoNow(),
           bootEpoch,
@@ -435,6 +459,7 @@ export default Plugin.define({
           scopes: expiredScopes,
           reflections: reflectionRecovery,
           dags: dagRecovery,
+          teams: teamRecovery,
         })
         log.debug("setup.done", { recoveryPath, expiredScopes: expiredScopes.length, reflections: reflectionRecovery.length, dags: dagRecovery.length, goalActiveSessions: [...goalActiveSessions] })
       } catch (error) {

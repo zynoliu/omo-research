@@ -3,6 +3,7 @@ import type { HostContextLike } from "./host-types"
 import type { AgentProfile } from "./types"
 import { getSession, metaOf } from "./host"
 import { modeInstruction } from "./prompt"
+import { TEAM_MEMBER_TOOLS } from "./team/constants"
 
 export const CONTROL_TOOLS = [
   "task_output",
@@ -38,6 +39,10 @@ export const CONTROL_TOOLS = [
   "dag_resume",
   "dag_cancel",
   "dag_list",
+  "team_create",
+  "team_delete",
+  "team_list",
+  "team_shutdown_request",
 ]
 
 export type ContextEvent = {
@@ -71,6 +76,7 @@ export async function runContextHook(
       if (event.agent === "gate" && (tool === "gate_replay" || tool === "gate_status")) continue
       remove.add(tool)
     }
+    if (!meta.teamRunID) for (const tool of TEAM_MEMBER_TOOLS) remove.add(tool)
     if (meta.categoryToolAllow) {
       for (const tool of Object.keys(event.tools)) {
         if (!meta.categoryToolAllow.includes(tool)) remove.add(tool)

@@ -85,6 +85,13 @@ describe("observability RPC", () => {
     expect(task.task.replay.ok).toBe(true)
     const plan = (await handlers.plan({ sessionID: session.id })) as any
     expect(plan.plan).toBeNull()
+    const planDetail = (await handlers.planDetail({ sessionID: session.id })) as any
+    expect(planDetail.plan).toBeNull()
+    expect(planDetail.items).toEqual([])
+    const ledger = (await handlers.ledger({ sessionID: session.id })) as any
+    expect(ledger.entries).toEqual([])
+    const artifacts = (await handlers.artifacts({ sessionID: session.id })) as any
+    expect(artifacts.artifacts).toEqual([])
     const boulder = (await handlers.boulder({ sessionID: session.id })) as any
     expect(boulder.boulder).toBeNull()
     const mode = (await handlers.mode({ sessionID: session.id })) as any
@@ -107,6 +114,6 @@ describe("observability RPC", () => {
     const registered = await registerObservabilityRpc({ ctx, layout, store, bootEpoch: "boot_test", log: createLogger() })
     expect(registered).toBe(true)
     expect((calls[0] as any).definition).toEqual(OBSERVABILITY_RPC)
-    expect(Object.keys((calls[0] as any).handlers).sort()).toEqual(["boulder", "events", "mode", "plan", "status", "task", "tasks"])
+    expect(Object.keys((calls[0] as any).handlers).sort()).toEqual(["artifacts", "boulder", "events", "ledger", "mode", "plan", "planDetail", "status", "task", "tasks", "team", "teams"])
   })
 })

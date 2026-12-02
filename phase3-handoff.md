@@ -2,7 +2,7 @@
 
 ## 0. 一句话
 
-**Phase 3 已完成：P3.1 WriteScope、P3.2 Memory、P3.3 DAG 均为 PASS with limitations；P3.4 Docs 未开始；Team 和 TUI 计划/ledger/artifact 视图按 scope lock 留在 Phase 4。**
+**Phase 3 已完成：P3.1 WriteScope、P3.2 Memory、P3.3 DAG、P3.4 Docs 均为 PASS with limitations；Team 和 TUI 计划/ledger/artifact 视图按 scope lock 留在 Phase 4。**
 
 > 2026-12-01 范围锁定：Team 和 TUI 计划/ledger/artifact 视图推迟到 Phase 4；Phase 3 只保留 WriteScope、DAG、Memory、Docs 和回归。
 
@@ -19,18 +19,19 @@
 | P3.1 WriteScope | PASS with limitations | 174 pass 基线；admission seam、三层守卫、A-WS.1..12 已验收；P3.2 只扩展 `kind: "memory"` 的 worktree 认可，DAG 仍只认 host worktree |
 | P3.2 Memory | PASS with limitations | 28 专项 pass；真实 host 写入、第二 session 召回、真实 reflection merge、secret 拒绝；scope=none、reflection 失败 scope、scope mirror、中文召回已修复 |
 | P3.3 DAG | PASS with limitations | 26 专项 pass；真实 host dag_start、写节点 admission、worktree guard、shell 限制；真实 SIGKILL reattach、无重复 A |
-| P3.4 Docs | 未开始 | 不在本轮交付；writing category + executor 是否足够仍待设计确认 |
+| P3.4 Docs | PASS with limitations | docs subagent、docs-only 写权限、worktree 强制、shell verify；真实 host 写 docs 成功，源码/控制面拒绝；D-01 PASS ledger、task_complete、五门、reviewer、host worktree_merge 闭环完成 |
 | Team / TUI 视图 | Phase 4 | 不进入 Phase 3 验收 |
 
 - 目标包：`packages/omo-v2`
 - 宿主：OpenCode `2.4.2`
 - 运行时：Bun `1.4.4`，macOS arm64
 - 设计基线：`opencode-v2-design-1.0.md`，Revision 1.1；Phase 3 设计：`.omo/ulw-research/20261129-v2-pre-design/phase3/phase3-design.md`，评审副本 `packages/omo-v2/docs/phase3/phase3-design.md`
-- 当前测试：**230 pass / 0 fail / 1001 expect / 27 files**
+- 当前测试：**239 pass / 0 fail / 1046 expect / 28 files**
   - memory 专项：28 pass / 119 expect / 3 files
   - DAG 专项：26 pass / 144 expect / 2 files
+  - docs 专项：8 pass / 40 expect / 1 file
 - no-false-success 三态：empty=1，fail=1，pass=0
-  - 证据：`.omo/ulw-research/20261129-v2-pre-design/phase3/phase3-evidence/regression/logs/audit-exits.txt`
+  - 证据：`.omo/ulw-research/20261129-v2-pre-design/phase3/phase3-evidence/regression/audit-p34/audit-exits.txt`
 - Phase 3 报告：`phase3-report.md`
 - Phase 3 证据：`.omo/ulw-research/20261129-v2-pre-design/phase3/phase3-evidence/`
 - 已提交：
@@ -78,7 +79,7 @@ Phase 2 已关闭的安全和证据合同：
 | roles-presence 模型对话因配额失败 | 角色 presence 证据沿用先前真实运行 | 保留；P3 没有新增角色 roster |
 | `final-merge-receipt/error.txt` 是旧失败尝试 | 容易误读当前状态 | 保留并在 P2/P3 报告中标注忽略 |
 | P2 证据目录被 gitignore | 外部读者只能看提交内报告 | P3 把完整设计、memory/DAG 报告复制到 `packages/omo-v2/docs/phase3/`，真实 host 原始 JSON 仍留在 `.omo/` |
-| Phase 2 的 plan/quick gate、worktree、ledger、gate、recovery 边界 | 任何回退都是 P3 停止条件 | 未回退；P3 全量 230 pass，P2 相关测试保持通过 |
+| Phase 2 的 plan/quick gate、worktree、ledger、gate、recovery 边界 | 任何回退都是 P3 停止条件 | 未回退；P3 全量 239 pass，P2 相关测试保持通过 |
 
 ## 2. Phase 3 目标
 
@@ -355,9 +356,9 @@ Team 和 TUI 不在 Phase 3；如果用户以后要求，作为 Phase 4。一次
 | 2 | A-19 DAG 依赖、WAL、checkpoint、暂停恢复 | PASS | `dag.test.ts` 26 专项；真实 host dag_start/admission；真实 SIGKILL reattach |
 | 3 | A-20 Memory 写入、召回、删除、隐私 | PASS | 28 专项；真实 host create/search/read/secret；第二 session；真实 reflection |
 | 4 | 不引入第二个 primary，不绕过权限 | PASS | 一个 main；CONTROL_TOOLS/child permissions/control plane 测试 |
-| 5 | Phase 2 回归 ≥146 pass；no-false-success 三态 | PASS | 230 pass；empty=1，fail=1，pass=0 |
-| 6 | Phase 2 worktree/gate/ledger/review/recovery/TUI 不回退 | PASS | 全量 230 pass；P2 相关测试保持 |
-| 7 | 文档、命令、配置、smoke test 同步 | PARTIAL | README、commands、configuration 已更新；smoke test 未新增 DAG/memory 章节 |
+| 5 | Phase 2 回归 ≥146 pass；no-false-success 三态 | PASS | 239 pass；empty=1，fail=1，pass=0 |
+| 6 | Phase 2 worktree/gate/ledger/review/recovery/TUI 不回退 | PASS | 全量 239 pass；P2 相关测试保持 |
+| 7 | 文档、命令、配置、smoke test 同步 | PASS | README、commands、configuration 已更新；smoke test 新增 docs 与 memory/DAG 章节 |
 | 8 | 报告和证据可独立复现 | PASS | `phase3-report.md`、memory/DAG 报告、real-host 脚本和 JSON |
 | 9 | 不把 fixture 当完整功能 | PASS | PARTIAL 项在报告和 handoff 中显式列出 |
 | 10 | 无遗留 P0；P1 记录并被接受 | PASS | 六项复核缺陷 CLOSED；剩余为环境/功能限制，见 1.3 和报告 |
@@ -445,9 +446,9 @@ PASS / CONDITIONAL / FAIL
 当前正确起点：
 
 1. 读 `phase3-report.md`、本文件 1.1/1.3/13。
-2. 复跑 `cd packages/omo-v2 && bun test`，应保持 230 pass 以上。
+2. 复跑 `cd packages/omo-v2 && bun test`，应保持 239 pass 以上。
 3. 复跑 no-false-success 三态审计。
-4. P3.4 Docs 未开始；Team/TUI 留 Phase 4。
+4. P3.4 Docs 已完成；Team/TUI 留 Phase 4。
 
 ## 13. 真实 host 证据（2026-12-01）
 
@@ -466,20 +467,20 @@ PASS / CONDITIONAL / FAIL
 | shell 限制 | `pwd` 放行；`cat ../project/test.txt`、`bun run build`、`bun x left-pad`、`mkdir inside` 返回 `E_SHELL_POLICY` | `dag/real-host/dag-run-result.json` |
 | 无 worktree 写节点 | `E_DAG_WRITE_SCOPE_REQUIRED` | `dag/real-host/main-context-invalid.json` |
 | 真实 SIGKILL | A task 复用，B reattach 同 taskID，attached A=1；cancel/retry B 到 completed | `dag/real-host/sigkill-recovery.json`、`sigkill-pre.json`、`sigkill-post.json` |
-| 全量回归 | 230 pass / 0 fail / 1001 expect / 27 files；empty=1，fail=1，pass=0 | `regression/logs/`、`regression/audit/audit-exits.txt` |
+| Docs task | docs child 写 `docs/p34-acceptance.md` 成功；源码/控制面 write `E_PERMISSION_DENIED`；shell verify `E_SHELL_POLICY` | `docs/real-host/docs-acceptance.json`、`child-context.json` |
+| Docs D-01 closure | PASS ledger、task_complete、五门、replay、真实 reviewer、host `worktree_merge`；项目根 `DOCS-WRITE-OK`；cleanup + item done | `docs/real-host/closure/result.json`、`merged-doc.md`、`merge-receipt.json` |
+| 全量回归 | 239 pass / 0 fail / 1046 expect / 28 files；empty=1，fail=1，pass=0 | `regression/logs/full-tests-p34.txt`、`regression/audit-p34/audit-exits.txt` |
 
 ## 14. 下一步
 
-1. **P3.4 Docs**：确认 writing category + executor 是否足够；如果新增 docs agent，只允许文档路径。
-2. **smoke test**：在 `packages/omo-v2/docs/smoke-test.md` 增加 memory 和 DAG 的隔离启动/清理步骤。
-3. **可选补证**：judge 模式、facts 自动触发的真实会话、用户 memory store 真实写入、dream 合并/删除策略。
-4. **Phase 4**：Team mailbox/task board/member lifecycle；TUI 计划/ledger/artifact 视图；先做 2.4.2 route/slot/dialog spike。
+1. **可选补证**：judge 模式、facts 自动触发的真实会话、用户 memory store 真实写入、dream 合并/删除策略。
+2. **Phase 4**：Team mailbox/task board/member lifecycle；TUI 计划/ledger/artifact 视图；先做 2.4.2 route/slot/dialog spike。
 
 ## 15. 收尾记录
 
-- 状态：P3.1/P3.2/P3.3 **PASS with limitations**；P3.4 未开始；Team/TUI Phase 4。
-- 不再修改已验收的 P3.1/P3.2/P3.3 代码。
-- 最终测试：230 pass / 0 fail / 1001 expect / 27 files。
+- 状态：P3.1/P3.2/P3.3/P3.4 **PASS with limitations**；Team/TUI Phase 4。
+- 不再修改已验收的 P3.1/P3.2/P3.3/P3.4 代码。
+- 最终测试：239 pass / 0 fail / 1046 expect / 28 files。
 - 提交：`5367dfd`、`3cab53a`、`32a6e98`、`5eec12f`。
 - 设计/报告评审副本：`packages/omo-v2/docs/phase3/`。
 - 真实 host 原始 JSON 和日志留在 `.omo/`，该目录被 gitignore；提交内保留报告和设计副本。

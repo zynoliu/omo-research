@@ -389,6 +389,7 @@ WriteScope 的详细数据模型、生命周期和 A-WS 验收见 `phase3-design
 - 新增一个 subagent 行，不是 primary。
 - docs 不能改产品源码；第二层 hook 兜底。
 - WriteScope 的 worktree 边界不能代替 docs 的文档路径边界；docs 继续保留自己的 permissions 和 hook。
+- 实现细节：缺 worktree 返回 `E_DOCS_WORKTREE_REQUIRED`；`docs.enabled` 默认 true，项目级只能关闭；`docs.category` 默认 writing；shell 走 `verify`，第二层是 `guardDocsWriteTool`。
 
 ## 7. TUI 的差异（Phase 4 参考，不属于 Phase 3）
 

@@ -91,6 +91,19 @@
     "enabled": true,
     "maxTasks": 4,
     "ttlMinutes": 120
+  },
+  "docs": {
+    "enabled": true,
+    "category": "writing"
+  },
+  "team": {
+    "enabled": false,
+    "maxMembers": 4,
+    "maxParallelMembers": 2,
+    "maxMessages": 1000,
+    "maxMessageBytes": 32768,
+    "maxUnreadBytes": 262144,
+    "maxWallClockMinutes": 120
   }
 }
 ```
@@ -108,6 +121,8 @@
 - `limits.maxParallelTasks` / `subagentDepth`：不能调高。
 - `writeScope`：只能 `enabled: false`；`maxTasks` / `ttlMinutes` 只能调低，不能调高。
 - `dag`：不能 `enabled: true`；`maxNodesPerRun` / `maxRunsPerSession` / `maxParallelNodes` / `maxPromptBytes` / `maxResultBytes` 只能调低。
+- `docs`：`enabled` 只能设 false，不能开启；`category` 必须指向已知 category。
+- `team`：不能 `enabled: true`；`maxMembers` / `maxParallelMembers` / `maxMessages` / `maxMessageBytes` / `maxUnreadBytes` / `maxWallClockMinutes` 只能调低。
 - `memory`：不能 `enabled: true`；`scope` 只能收窄（`both` → `project`/`user`/`none`，`project`/`user` → `none`）；`facts`/`reflection`/`dream`/`recall` 不能 `enabled: true`；`sync.enabled` 不能开启。
 - `main.model` / `plan.model` / `agents.*.model` / `fallback` / `modelLocked`：项目级不可写。
 
@@ -140,6 +155,24 @@
 | `dag.maxPromptBytes` | `262144` | >0 | 单节点 prompt 字节上限 |
 | `dag.maxResultBytes` | `262144` | >0 | 结果文件截断上限 |
 | `dag.retentionDays` | `7` | — | 终态 run 保留 |
+
+## Docs
+
+| 字段 | 默认 | 说明 |
+|---|---|---|
+| `docs.enabled` | `true` | false 时不注册 `docs` profile，`task({ agent: "docs" })` 返回 `E_ROUTE_NO_TARGET`，文档工作回到 writing + executor |
+| `docs.category` | `writing` | docs 任务省略 category 时使用；必须指向已知 category |
+
+docs 任务的写法：
+
+```ts
+task({ agent: "docs", category: "writing", description, prompt, worktree: true })
+```
+
+- 必须 `worktree: true`；缺少时返回 `E_DOCS_WORKTREE_REQUIRED`。
+- 只允许写 `docs/**`、`README.md`、`CHANGELOG.md`、`AGENTS.md`；写 `src/**`、测试、配置或 `.omo/**` 返回 `E_PERMISSION_DENIED`。
+- shell 使用 `verify` profile：只读命令和 `limits.verificationCommands` 的 exact argv；普通 `bun run`、`bun x`、`mkdir`、`rm` 拒绝。
+- docs 仍走 plan/quick gate、TaskRecord、ledger、gate 和 worktree merge；docs agent 本身没有 `task`/`subagent` 工具，不能继续派发。
 
 ## Memory
 

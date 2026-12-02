@@ -198,4 +198,4 @@ artifacts: {
 
 ## 12. 变更记录
 
-- 2026-12-02：初版。按 2.4.2 spike 删除 route.register、ui.Slot、session.panel；采用 ui.router 全页视图与 client.rpc。
+- 2026-12-02：初版。按 2.4.2 spike 删除 route.register、ui.Slot、session.panel；采用 `keymap.layer` 斜杠命令 + `ui.dialog.show` 覆盖层与 `client.rpc`（`ui.router` 插件页因无返回入口弃用）。

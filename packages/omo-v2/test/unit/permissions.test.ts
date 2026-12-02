@@ -83,6 +83,7 @@ describe("permission resources", () => {
       { action: "edit", resource: ".omo/scopes/*", effect: "deny" },
       { action: "edit", resource: ".omo/dag/*", effect: "deny" },
       { action: "edit", resource: ".omo/memory/*", effect: "deny" },
+      { action: "edit", resource: ".omo/team/*", effect: "deny" },
     ])
   })
 })

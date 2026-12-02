@@ -22,6 +22,7 @@ export type Layout = {
   dag: string
   memory: string
   memoryRuntime: string
+  team: string
 }
 
 export function createLayout(project: string, config: PluginConfig): Layout {
@@ -46,6 +47,7 @@ export function createLayout(project: string, config: PluginConfig): Layout {
     dag: join(root, "dag"),
     memory: join(root, "memory"),
     memoryRuntime: join(root, "memory", "runtime"),
+    team: join(root, "team"),
   }
   for (const path of [
     layout.root,
@@ -65,6 +67,7 @@ export function createLayout(project: string, config: PluginConfig): Layout {
     layout.dag,
     layout.memory,
     layout.memoryRuntime,
+    layout.team,
   ]) {
     mkdirSync(path, { recursive: true })
   }

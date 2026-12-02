@@ -99,12 +99,15 @@ export function resolveRoute(input: RouteInput, config: PluginConfig): RouteReso
   if (!agent) fail("E_ROUTE_NO_TARGET", `unknown agent ${input.agent}`)
   if (agent.mode === "primary" && input.agent)
     fail("E_ROUTE_NO_TARGET", `agent ${input.agent} is primary and cannot run as a subagent`)
+  if (agent.id === "docs" && !config.docs.enabled)
+    fail("E_ROUTE_NO_TARGET", "docs agent is disabled; route documentation work to writing + executor")
 
+  const categoryID = input.category ?? (agent.id === "docs" ? config.docs.category : undefined)
   let category: CategoryProfile | undefined
-  if (input.category) {
-    category = config.categories[input.category]
-    if (!category) fail("E_ROUTE_NO_TARGET", `unknown category ${input.category}`)
-    if (category.disabled) fail("E_MODEL_UNAVAILABLE", `category ${input.category} is disabled`)
+  if (categoryID) {
+    category = config.categories[categoryID]
+    if (!category) fail("E_ROUTE_NO_TARGET", `unknown category ${categoryID}`)
+    if (category.disabled) fail("E_MODEL_UNAVAILABLE", `category ${categoryID} is disabled`)
   }
   if (agent.categoryCompatible && category && !agent.categoryCompatible.includes(category.id))
     fail("E_ROUTE_NO_TARGET", `agent ${agent.id} is not compatible with category ${category.id}`)

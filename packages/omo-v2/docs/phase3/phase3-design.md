@@ -3407,7 +3407,7 @@ if agent == "docs" and tool in [write, edit, patch]:
 ### 10.4 任务与 worktree
 
 - docs 任务通过 `task({ agent: "docs", category: "writing", description, prompt, worktree: true })` 创建。
-- 写 docs 必须走 worktree，main 用 `worktree_status`、`worktree_read` 验证，再 `worktree_merge`。
+- 写 docs 必须走 worktree，缺少 `worktree: true` 时在创建 child 前返回 `E_DOCS_WORKTREE_REQUIRED`；main 用 `worktree_status`、`worktree_read` 验证，再 `worktree_merge`。
 - docs 任务的 evidence 仍走现有 ledger；PASS 需要 artifact summary 和命令。
 - docs 任务不能单独批准计划；仍然需要 `/approve` + `/execute` 或 `/quick`。
 
@@ -3425,6 +3425,7 @@ if agent == "docs" and tool in [write, edit, patch]:
 
 - docs 需要改源码才能完成：停止，报告 main；不越权。
 - docs 写路径不在 allowlist：拒绝，返回具体路径。
+- docs 任务缺少 worktree：`E_DOCS_WORKTREE_REQUIRED`。
 - docs worktree merge 冲突：保留 worktree，main 处理。
 - docs shell 试图安装依赖或写文件：shell guard 拒绝。
 

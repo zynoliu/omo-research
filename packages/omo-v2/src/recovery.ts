@@ -18,6 +18,7 @@ export type RecoverySummary = {
   scopes?: WriteScopeRecord[]
   reflections?: unknown[]
   dags?: unknown[]
+  teams?: unknown[]
 }
 
 const SPAWN_TIMEOUT_MS = 60_000
