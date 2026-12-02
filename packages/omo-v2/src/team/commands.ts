@@ -2,7 +2,7 @@ import type { TeamDeps } from "./deps"
 import { teamStore } from "./deps"
 import { getSession, metaOf } from "../host"
 import { errorMessage } from "../errors"
-import { cancelTeam, closeTeam, openTeamRequest, teamSnapshot } from "./lifecycle"
+import { cancelTeam, closeTeam, openTeamRequest, pruneTeams, teamSnapshot } from "./lifecycle"
 
 export type TeamCommandDeps = TeamDeps
 
@@ -78,6 +78,29 @@ export function registerTeamCommands(editor: { add: (definition: unknown) => voi
       const requested = textOf(input)
       const team = await cancelTeam(deps, input.sessionID, requested || meta.teamRunID)
       await notify(deps, input.sessionID, `Team ${team.id} terminated as ${team.status}. Mailbox and board preserved.`)
+    } catch (error) {
+      await notify(deps, input.sessionID, errorMessage(error))
+    }
+  })
+
+  add("team-prune", "Archive and remove deleted team run directories (--force, --dry-run, --include-failed).", async (input) => {
+    try {
+      const tokens = textOf(input).split(/\s+/).filter(Boolean)
+      const force = tokens.includes("--force")
+      const dryRun = tokens.includes("--dry-run")
+      const includeFailed = tokens.includes("--include-failed")
+      const teamRunID = tokens.find((token) => !token.startsWith("--"))
+      const result = await pruneTeams(deps, input.sessionID, {
+        ...(teamRunID ? { teamRunID } : {}),
+        ...(force ? { force: true } : {}),
+        ...(dryRun ? { dryRun: true } : {}),
+        ...(includeFailed ? { includeFailed: true } : {}),
+      })
+      await notify(
+        deps,
+        input.sessionID,
+        `${dryRun ? "[dry-run] " : ""}pruned=${result.pruned.length} skipped=${result.skipped.length}${result.pruned.length > 0 ? ` ids=${result.pruned.map((item) => item.teamRunID).join(",")}` : ""}`,
+      )
     } catch (error) {
       await notify(deps, input.sessionID, errorMessage(error))
     }

@@ -8,6 +8,7 @@ import { fail } from "../errors"
 import { isoNow } from "../util/json"
 import { TEAM_SAFE_NAME, TEAM_SAFE_RUN_ID } from "./constants"
 import type {
+  TeamArchiveReceipt,
   TeamEvent,
   TeamEventType,
   TeamMemberRecord,
@@ -80,6 +81,31 @@ export class TeamStore {
 
   closurePath(id: string): string {
     return join(this.root(id), "closure.json")
+  }
+
+  archiveDir(): string {
+    return join(this.layout.team, "archive")
+  }
+
+  archivePath(id: string): string {
+    return join(this.archiveDir(), `${assertTeamRunID(id)}.json`)
+  }
+
+  writeArchive(receipt: TeamArchiveReceipt): void {
+    mkdirSync(this.archiveDir(), { recursive: true, mode: 0o700 })
+    writeJsonAtomic(this.archivePath(receipt.teamRunID), receipt)
+  }
+
+  listArchived(): TeamArchiveReceipt[] {
+    const dir = this.archiveDir()
+    if (!existsSync(dir)) return []
+    const items: TeamArchiveReceipt[] = []
+    for (const file of readdirSync(dir)) {
+      if (!file.endsWith(".json")) continue
+      const receipt = readJson<TeamArchiveReceipt>(join(dir, file))
+      if (receipt) items.push(receipt)
+    }
+    return items.sort((a, b) => a.prunedAt.localeCompare(b.prunedAt))
   }
 
   ensure(id: string): void {

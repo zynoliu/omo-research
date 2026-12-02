@@ -19,17 +19,19 @@
 | `/team-list` | 无 | — | 列出项目内团队 | — |
 | `/team-close [id]` | 可选 runID | 任务全部终态、无 active 成员 | 走 Closure Sequence，写 closure.json | `E_TEAM_NOT_CLOSABLE` |
 | `/team-cancel [id]` | 可选 runID | 有团队 | 取消成员，团队标 failed，保留邮箱和任务板 | `E_TEAM_NOT_FOUND` |
+| `/team-prune [id] [--force] [--dry-run] [--include-failed]` | 可选 runID/flags | main | 将已 `deleted`（或带 `--include-failed`/`--force` 的终态）团队归档到 `.omo/team/archive/` 并删除 run 目录；有未读消息时默认跳过或报错 | `E_TEAM_STATE` / `E_TEAM_NOT_CLOSABLE` |
 
 ## TUI 视图
 
-TUI 入口是同一个 `omo-v2` 包的 `./tui`。斜杠命令打开只读视图，`esc` 关闭：
+TUI 入口是同一个 `omo-v2` 包的 `./tui`。斜杠命令打开只读覆盖层视图，`1-4` 或 `Tab` 在四标签间切换，`r` 刷新，`n`/`p`（或 `[`/`]`）翻页，`esc` 关闭：
 
 | 命令 | 内容 | 数据来源 |
 |---|---|---|
 | `/omo-plan` | 计划、进度、items、五门 | `planDetail` RPC |
 | `/omo-ledger` | ledger attempts、commands、artifacts | `ledger` RPC |
 | `/omo-artifacts` | artifact path、sha256、bytes、exists、预览 | `artifacts` RPC |
-| `/omo` | 打开计划视图 | 同上 |
+| `/omo-team` | 团队列表、活动团队成员/邮箱/任务板与已归档记录 | `teams` + `team` RPC |
+| `/omo` | 打开计划视图（可在弹窗内切到其他三个标签） | 同上 |
 
 视图是 dialog 覆盖层，不是路由页。真实 2.4.2 的 `ui.router` 页面没有返回入口，宿主按键在插件页上不生效；dialog 栈自带 `esc` 关闭。视图只读，不调用写 RPC，不直接读项目文件。
 
@@ -43,6 +45,7 @@ TUI 入口是同一个 `omo-v2` 包的 `./tui`。斜杠命令打开只读视图�
 |---|---|---|
 | `team_create` | main | 按 planning TeamRecord 创建成员；写成员强制 host worktree + `kind: "team"` WriteScope |
 | `team_delete` | main | 满足 Closure Contract 后关闭并删除 |
+| `team_prune` | main | 将终态团队写归档收据 `.omo/team/archive/<id>.json` 并清理 run 目录；保护未读消息除非 `force: true` |
 | `team_list` / `team_status` | main/成员 | 列出或读取团队 |
 | `team_send_message` | main/成员 | 写 inbox，投递复用 `sendTask`；messageID 去重 |
 | `team_task_create/list/get/update` | main/成员 | 任务板；只是协作状态，不是证据 |

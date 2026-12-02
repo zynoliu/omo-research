@@ -113,6 +113,28 @@ Phase 4 交付 Team 和 TUI 三视图。Team 复用既有 child session、TaskRe
 5. `ui.slot` 的宿主路径目录未公开，`ui.panel` 依赖 slot，故采用宿主原生 `ui.dialog.show` 作为三视图载体。
 6. 团队删除后保留 run 目录与未读消息用于审计追溯。
 
+## 8.1 收口后补充任务（2026-12-02 下午）
+
+| 任务 | 状态 | 证据 |
+|---|---|---|
+| `team_prune` / `/team-prune`（归档收据 + 清理 run 目录，未读消息保护） | DONE，单测通过 | `team.test.ts` "team prune and archive" |
+| TUI 四标签（Plan/Ledger/Artifacts/Team）、`1-4`/`Tab` 切换、`r` 刷新、`n`/`p` 分页 | DONE，真实宿主通过 | `tui-real-host/team-screen.txt`；`tui-data.test.ts`、`tui.test.ts` |
+| 邮箱 `.delivering-` 在成员 settle 时自动 ack | DONE，单测通过 | `team.test.ts` "ack on settle" |
+| 双写成员并行 + 各自 `worktree_merge` 真实宿主验收 | **未完成（环境阻塞）** | 脚本已写，未取得通过证据 |
+| facts 自动触发（会话结束到写入）真实宿主验收 | **未完成（环境阻塞）** | 脚本已写，未取得通过证据 |
+
+阻塞原因：本机所有可用 provider 在 2026-12-02 15:30 之后都无法产出模型回复。
+- `opencode/*` 免费模型：`provider.free-limit` 429，`retryAfterMs` 约 62,476,000（约 17 小时）。
+- `google/*`：prepayment credits depleted。
+- `openai/*`：`credit_balance_exhausted`。
+- `kimi-code-plan-cn/*`：订阅无权限。
+- `xai/*`：refresh token 失效。
+- `mtplx-local/*`：宿主报 Unsupported package。
+
+这两项依赖模型真实调用工具，不能用 fixture 冒充，也不应绕过额度限制。恢复任一 provider 后，运行 scratch 中的 `verify_team_parallel.ts` 与 `verify_memory_facts_auto.ts` 即可补证。
+
+测试基线：254 pass / 0 fail / 1130 expect / 30 files。
+
 ## 9. 下一步
 
 1. 等宿主公开 child 插件工具面后启用成员侧 team 工具。

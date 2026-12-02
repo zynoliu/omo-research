@@ -12,6 +12,7 @@ export const TEAM_MEMBER_TOOLS = [
 export const TEAM_MAIN_TOOLS = [
   "team_create",
   "team_delete",
+  "team_prune",
   "team_list",
   "team_shutdown_request",
   ...TEAM_MEMBER_TOOLS,

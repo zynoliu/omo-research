@@ -194,3 +194,17 @@ export type TeamEvent = {
   to?: string
   data?: Record<string, unknown>
 }
+
+export type TeamArchiveReceipt = {
+  schemaVersion: 1
+  teamRunID: string
+  name: string
+  status: TeamStatus
+  leadSessionID: string
+  members: string[]
+  createdAt: string
+  prunedAt: string
+  force: boolean
+  unreadDropped: number
+  closure?: TeamClosure
+}

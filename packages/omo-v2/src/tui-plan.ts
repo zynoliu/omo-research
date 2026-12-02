@@ -42,12 +42,44 @@ export async function runInterview(context: any): Promise<void> {
   }
 }
 
-export type TuiViewKind = "plan" | "ledger" | "artifacts"
+export type TuiViewKind = "plan" | "ledger" | "artifacts" | "team"
+
+export const TUI_TAB_ORDER: TuiViewKind[] = ["plan", "ledger", "artifacts", "team"]
 
 export const TUI_VIEWS: Record<TuiViewKind, { route: string; slash: string; title: string }> = {
   plan: { route: "omo-plan", slash: "omo-plan", title: "OmO plan" },
   ledger: { route: "omo-ledger", slash: "omo-ledger", title: "OmO ledger" },
   artifacts: { route: "omo-artifacts", slash: "omo-artifacts", title: "OmO artifacts" },
+  team: { route: "omo-team", slash: "omo-team", title: "OmO team" },
+}
+
+export type OverlayKeyAction = { action: "tab"; tab: TuiViewKind } | { action: "refresh" } | { action: "page"; page: number } | null
+
+export function handleOverlayKey(
+  key: { name?: string; sequence?: string; ctrl?: boolean; meta?: boolean } | null | undefined,
+  state: { tab: TuiViewKind; page: number; totalPages: number },
+): OverlayKeyAction {
+  if (!key || key.ctrl || key.meta) return null
+  const name = (key.name ?? key.sequence ?? "").toLowerCase()
+  if (name === "1") return { action: "tab", tab: "plan" }
+  if (name === "2") return { action: "tab", tab: "ledger" }
+  if (name === "3") return { action: "tab", tab: "artifacts" }
+  if (name === "4") return { action: "tab", tab: "team" }
+  if (name === "tab") {
+    const idx = TUI_TAB_ORDER.indexOf(state.tab)
+    const next = TUI_TAB_ORDER[(idx + 1) % TUI_TAB_ORDER.length]
+    return { action: "tab", tab: next }
+  }
+  if (name === "r") return { action: "refresh" }
+  if (name === "n" || name === "]" || name === "pagedown" || name === "down") {
+    const nextPage = Math.min(Math.max(1, state.totalPages) - 1, state.page + 1)
+    return nextPage !== state.page ? { action: "page", page: nextPage } : null
+  }
+  if (name === "p" || name === "[" || name === "pageup" || name === "up") {
+    const prevPage = Math.max(0, state.page - 1)
+    return prevPage !== state.page ? { action: "page", page: prevPage } : null
+  }
+  return null
 }
 
 export function tuiCommands(handlers: { interview: () => void; open: (kind: TuiViewKind) => void }) {
@@ -91,6 +123,16 @@ export function tuiCommands(handlers: { interview: () => void; open: (kind: TuiV
       slash: { name: "omo-artifacts" },
       enabled: true,
       run: () => handlers.open("artifacts"),
+    },
+    {
+      id: "omo.view.team",
+      title: "OmO team view",
+      description: "Read-only team runs, members, mailbox and task board.",
+      group: "OmO",
+      palette: true,
+      slash: { name: "omo-team" },
+      enabled: true,
+      run: () => handlers.open("team"),
     },
     {
       id: "omo.view.open",

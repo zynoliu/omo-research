@@ -1,3 +1,4 @@
+import { rmSync } from "node:fs"
 import { randomId, sha256, isoNow } from "../util/json"
 import { fail } from "../errors"
 import { hasSecret } from "../memory/secrets"
@@ -12,7 +13,7 @@ import { teamStore } from "./deps"
 import { assertMemberName, assertTeamName, deriveMemberStatus } from "./store"
 import { ackDelivered, deliverInbox, mailboxOf, recoverMailboxes } from "./mailbox"
 import { memberProtocol } from "./prompt"
-import type { TeamMemberRecord, TeamRecord, TeamTaskRecord } from "./types"
+import type { TeamArchiveReceipt, TeamMemberRecord, TeamRecord, TeamTaskRecord } from "./types"
 
 export type MemberSpec = {
   name: string
@@ -498,4 +499,68 @@ export async function deliverMember(deps: TeamDeps, teamID: string, memberName: 
 
 export function memberTask(deps: TeamDeps, member: TeamMemberRecord): TaskRecord | undefined {
   return member.taskID ? deps.store.read(member.taskID) : undefined
+}
+
+export async function pruneTeams(
+  deps: TeamDeps,
+  sessionID: string,
+  input: { teamRunID?: string; includeFailed?: boolean; force?: boolean; dryRun?: boolean } = {},
+): Promise<{ pruned: TeamArchiveReceipt[]; skipped: Array<{ teamRunID: string; status: string; reason: string }>; dryRun: boolean }> {
+  await assertMainSession(deps.ctx, deps.log, { sessionID }, "team")
+  const store = teamStore(deps)
+  const candidates = input.teamRunID ? [requireTeam(deps, input.teamRunID)] : store.listTeams()
+  const pruned: TeamArchiveReceipt[] = []
+  const skipped: Array<{ teamRunID: string; status: string; reason: string }> = []
+  const dryRun = Boolean(input.dryRun)
+  const force = Boolean(input.force)
+  const allowFailed = Boolean(input.includeFailed || force)
+
+  for (const team of candidates) {
+    const terminal = team.status === "deleted" || (allowFailed && (team.status === "failed" || team.status === "orphaned"))
+    if (!terminal) {
+      if (input.teamRunID) {
+        if (["planning", "creating", "active", "shutdown_requested", "deleting"].includes(team.status))
+          fail("E_TEAM_STATE", `cannot prune live team ${team.id} (${team.status}); close or cancel it first`)
+        fail("E_TEAM_STATE", `team ${team.id} is ${team.status}; pass includeFailed or force to prune`)
+      }
+      skipped.push({ teamRunID: team.id, status: team.status, reason: "status_not_prunable" })
+      continue
+    }
+
+    const names = ["lead", ...team.members]
+    let unreadTotal = 0
+    for (const name of names) {
+      const box = mailboxOf(deps, team.id, name)
+      unreadTotal += box.unread + box.delivering
+    }
+    if (unreadTotal > 0 && !force) {
+      if (input.teamRunID) {
+        fail("E_TEAM_NOT_CLOSABLE", `team ${team.id} has ${unreadTotal} unread/delivering messages; pass force to prune`)
+      }
+      skipped.push({ teamRunID: team.id, status: team.status, reason: "unread_messages" })
+      continue
+    }
+
+    const receipt: TeamArchiveReceipt = {
+      schemaVersion: 1,
+      teamRunID: team.id,
+      name: team.name,
+      status: team.status,
+      leadSessionID: team.leadSessionID,
+      members: [...team.members],
+      createdAt: team.createdAt,
+      prunedAt: isoNow(),
+      force,
+      unreadDropped: unreadTotal,
+      ...(team.closure ? { closure: team.closure } : {}),
+    }
+    if (!dryRun) {
+      store.writeArchive(receipt)
+      rmSync(store.root(team.id), { recursive: true, force: true })
+      deps.log.debug("team.prune", { teamRunID: team.id, status: team.status, force, unreadDropped: unreadTotal })
+    }
+    pruned.push(receipt)
+  }
+
+  return { pruned, skipped, dryRun }
 }

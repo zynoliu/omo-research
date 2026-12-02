@@ -202,3 +202,51 @@ describe("team mailbox ack on settle", () => {
     expect(box.processed).toBe(1)
   })
 })
+
+describe("team prune and archive", () => {
+  test("archives deleted runs, refuses live runs, and guards unread messages unless forced", async () => {
+    const { existsSync } = await import("node:fs")
+    const { pruneTeams } = await import("../../src/team/lifecycle")
+    const { layout, config } = setup()
+    const store = new TeamStore(layout)
+    const taskStore = new TaskStore(layout, createLogger())
+    const ctx = {
+      session: {
+        get: async ({ sessionID }: { sessionID: string }) => ({ id: sessionID, metadata: { omo: { mode: "main" } } }),
+      },
+    } as any
+    const deps: TeamDeps = { ctx, layout, config, store: taskStore, log: createLogger(), bootEpoch: "b" }
+
+    const active = store.createTeam({ ...teamRecord(layout), id: "team_active01", status: "active" })
+    const deletedClean = store.createTeam({ ...teamRecord(layout), id: "team_deleted01", status: "deleted" })
+    const deletedUnread = store.createTeam({ ...teamRecord(layout), id: "team_deleted02", status: "active" })
+    sendMessage(deps, deletedUnread.id, { from: "lead", to: "alice", body: "keep me", messageID: "msg_unread_1" })
+    store.updateTeam(deletedUnread.id, "mark deleted", (record) => {
+      record.status = "deleted"
+      return record
+    })
+
+    await expect(pruneTeams(deps, "ses_lead", { teamRunID: active.id })).rejects.toThrow(/E_TEAM_STATE/)
+    await expect(pruneTeams(deps, "ses_lead", { teamRunID: deletedUnread.id })).rejects.toThrow(/E_TEAM_NOT_CLOSABLE/)
+
+    const dry = await pruneTeams(deps, "ses_lead", { dryRun: true })
+    expect(dry.pruned.map((item) => item.teamRunID)).toEqual([deletedClean.id])
+    expect(existsSync(store.root(deletedClean.id))).toBe(true)
+
+    const batch = await pruneTeams(deps, "ses_lead")
+    expect(batch.pruned.map((item) => item.teamRunID)).toEqual([deletedClean.id])
+    expect(batch.skipped).toEqual([
+      { teamRunID: active.id, status: "active", reason: "status_not_prunable" },
+      { teamRunID: deletedUnread.id, status: "deleted", reason: "unread_messages" },
+    ])
+    expect(existsSync(store.root(deletedClean.id))).toBe(false)
+    expect(existsSync(store.archivePath(deletedClean.id))).toBe(true)
+    expect(store.listArchived().map((item) => item.teamRunID)).toEqual([deletedClean.id])
+
+    const forced = await pruneTeams(deps, "ses_lead", { teamRunID: deletedUnread.id, force: true })
+    expect(forced.pruned).toHaveLength(1)
+    expect(forced.pruned[0].unreadDropped).toBe(1)
+    expect(existsSync(store.root(deletedUnread.id))).toBe(false)
+    expect(store.listArchived().map((item) => item.teamRunID)).toEqual([deletedClean.id, deletedUnread.id])
+  })
+})

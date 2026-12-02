@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { existsSync, mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { createTuiPlan, runInterview, tuiCommands } from "../../src/tui-plan"
+import { createTuiPlan, handleOverlayKey, runInterview, tuiCommands } from "../../src/tui-plan"
 
 describe("TUI plan interview", () => {
   test("submits the seven-field form to a stable plan draft", () => {
@@ -44,15 +44,25 @@ describe("TUI plan interview", () => {
     expect(plans.length).toBe(1)
   })
 
-  test("wires the plan form and the three read-only views as slash commands", () => {
+  test("wires the plan form and the four read-only views as slash commands", () => {
     const opened: string[] = []
     const commands = tuiCommands({ interview: () => undefined, open: (kind) => opened.push(kind) })
     const slashed = commands.filter((command) => "slash" in command)
     expect(slashed[0]?.slash.name).toBe("plan-form")
-    expect(slashed.map((command) => command.slash.name)).toEqual(["plan-form", "omo-plan", "omo-ledger", "omo-artifacts", "omo"])
+    expect(slashed.map((command) => command.slash.name)).toEqual(["plan-form", "omo-plan", "omo-ledger", "omo-artifacts", "omo-team", "omo"])
     slashed[1]?.run()
     slashed[2]?.run()
     slashed[3]?.run()
-    expect(opened).toEqual(["plan", "ledger", "artifacts"])
+    slashed[4]?.run()
+    expect(opened).toEqual(["plan", "ledger", "artifacts", "team"])
+  })
+
+  test("maps overlay shortcut keys to tab switch, refresh and clamped pagination", () => {
+    expect(handleOverlayKey({ name: "4" }, { tab: "plan", page: 0, totalPages: 3 })).toEqual({ action: "tab", tab: "team" })
+    expect(handleOverlayKey({ name: "tab" }, { tab: "team", page: 1, totalPages: 3 })).toEqual({ action: "tab", tab: "plan" })
+    expect(handleOverlayKey({ name: "r" }, { tab: "plan", page: 0, totalPages: 1 })).toEqual({ action: "refresh" })
+    expect(handleOverlayKey({ name: "n" }, { tab: "plan", page: 0, totalPages: 3 })).toEqual({ action: "page", page: 1 })
+    expect(handleOverlayKey({ name: "p" }, { tab: "plan", page: 0, totalPages: 3 })).toBeNull()
+    expect(handleOverlayKey({ name: "c", ctrl: true }, { tab: "plan", page: 0, totalPages: 3 })).toBeNull()
   })
 })

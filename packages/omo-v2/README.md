@@ -16,8 +16,8 @@ OpenCode V2 的 OmO 插件 Phase 1 walking skeleton。目标是把 OmO 的计划
 - 证据：严格 ledger（PASS 必须有 artifact summary 与可重放命令）、失败 attempt 保留、`test/no-false-success.ts` 重放。
 - 权限：控制面对模型文件工具 deny；shell argv 守卫；内置 `subagent` 不可用，只能走 `task`。
 - 恢复：完整对账 `running`/`waiting`/`spawning`/终态；terminal child 只回 `waiting`，missing child 标 `lost`，busy 保持 `running`，idle 回 `waiting`。反向 orphan 会从带 `omo.taskID`/`spawnToken` 的项目内 child 重建 `orphan` TaskRecord；worktree 先写 `.recovery` 快照并保留 dirty 状态；旧 bootEpoch/过期 lease 只标 boulder `resumeRequired`，不自动续跑、不自动成功。
-- Team：`team.enabled=false` 默认关闭。开启后 main 用 `/team` + `team_create` 创建最多 4 个成员，成员都是普通 TaskRecord child；写成员强制 host worktree 和 `kind: "team"` WriteScope，读成员可以直接运行。邮箱用文件 inbox + `.delivering-` + processed，按 messageID 去重，投递复用 `sendTask`。成员终态只从 TaskRecord 派生，团队任务板不是证据。
-- TUI 三视图：`/omo-plan`、`/omo-ledger`、`/omo-artifacts` 以 `ui.dialog.show` 打开只读视图，数据来自 `planDetail`/`ledger`/`artifacts` RPC，`esc` 关闭。
+- Team：`team.enabled=false` 默认关闭。开启后 main 用 `/team` + `team_create` 创建最多 4 个成员，成员都是普通 TaskRecord child；写成员强制 host worktree 和 `kind: "team"` WriteScope，读成员可以直接运行。邮箱用文件 inbox + `.delivering-` + processed，按 messageID 去重，投递复用 `sendTask`。成员终态只从 TaskRecord 派生，团队任务板不是证据；`/team-prune` 归档并清理已关闭团队目录。
+- TUI 视图：`/omo-plan`、`/omo-ledger`、`/omo-artifacts`、`/omo-team` 以 `ui.dialog.show` 打开只读四标签视图，支持 `1-4`/`Tab` 切换、`r` 刷新、`n`/`p` 分页，数据来自插件 RPC，`esc` 关闭。
 
 ## 安装（本地）
 
@@ -167,16 +167,17 @@ curl -u opencode:<password> -X POST http://127.0.0.1:<port>/api/session/<sid>/co
 - 写成员自动获得 host worktree 和 `kind: "team"` 的 WriteScope（runID=teamRunID，nodeID=成员名，maxTasks=1）；写越界由 P3.1 的 permissions / tool hook / shell guard 三层拒绝。读成员不带 scope。
 - 邮箱写在 `.omo/team/<run>/inbox/<member>/`，发送时按 messageID 去重；投递用现有 `sendTask`，不新开 session；`.delivering-` 在恢复时按 child context 判断 ack 或 requeue。
 - 成员状态由 TaskRecord 派生：child 成功只到 `waiting`，main 写 PASS ledger 并 `task_complete` 后才是 `completed`。团队任务板 completed 只表示成员声称完成。
-- `/team-status`、`/team-list`、`/team-close`、`/team-cancel` 管理生命周期；关闭前要求任务终态、无 active 成员，写 `closure.json`。
+- `/team-status`、`/team-list`、`/team-close`、`/team-cancel`、`/team-prune` 管理生命周期与归档清理；关闭前要求任务终态、无 active 成员，写 `closure.json`；归档写 `.omo/team/archive/<run>.json`。
 - `.omo/team` 属于控制面，模型文件工具 deny。
 
 ## Phase 4 TUI 视图
 
-真实 2.4.2 的 `ui.router` 可以渲染插件页，但插件页没有返回入口；宿主按键在插件页上不生效。因此三个视图用 `ui.dialog.show` 覆盖层实现，`esc` 由宿主 dialog 栈关闭：
+真实 2.4.2 的 `ui.router` 可以渲染插件页，但插件页没有返回入口；宿主按键在插件页上不生效。因此视图用 `ui.dialog.show` 覆盖层实现，支持弹窗内 `1-4`/`Tab` 切换标签、`r` 刷新、`n`/`p` 翻页，`esc` 由宿主 dialog 栈关闭：
 
 - `/omo-plan`：plan、progress、items、五门状态。
 - `/omo-ledger`：ledger attempts、commands、artifact summaries、replay。
 - `/omo-artifacts`：artifact path、sha256、bytes、exists、文本预览。
+- `/omo-team`：团队列表、活动团队成员状态/邮箱/任务板与已归档团队收据。
 
 视图只读，数据只来自 `omo-v2` RPC，不直接读项目文件，不提供 approve/execute/replay/delete 入口。
 

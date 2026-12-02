@@ -41,6 +41,7 @@ export const CONTROL_TOOLS = [
   "dag_list",
   "team_create",
   "team_delete",
+  "team_prune",
   "team_list",
   "team_shutdown_request",
 ]

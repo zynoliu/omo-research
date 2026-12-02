@@ -319,14 +319,16 @@ export function createObservabilityHandlers(deps: ObservabilityDeps): Record<str
     teams: (input) =>
       invoke("teams", input, async () => {
         await scopedSession(deps, input.sessionID)
-        const teams = new TeamStore(deps.layout).listTeams().map((team) => ({
+        const store = new TeamStore(deps.layout)
+        const teams = store.listTeams().map((team) => ({
           id: team.id,
           name: team.name,
           status: team.status,
           members: team.members.length,
           createdAt: team.createdAt,
         }))
-        return { teams }
+        const archived = store.listArchived()
+        return { teams, archived }
       }),
     team: (input) =>
       invoke("team", input, async () => {

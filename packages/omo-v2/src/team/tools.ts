@@ -10,7 +10,7 @@ import { isoNow } from "../util/json"
 import type { TeamDeps } from "./deps"
 import { teamStore } from "./deps"
 import { assertRecipientName, deliverInbox, sendMessage } from "./mailbox"
-import { cancelTeam, closeTeam, createMembers, openTeamRequest, syncTeam, teamSnapshot } from "./lifecycle"
+import { cancelTeam, closeTeam, createMembers, openTeamRequest, pruneTeams, syncTeam, teamSnapshot } from "./lifecycle"
 import { createTask, updateTask } from "./board"
 import type { TeamTaskRecord, TeamTaskStatus } from "./types"
 
@@ -126,6 +126,29 @@ export function registerTeamTools(editor: { add: (tool: Record<string, unknown>)
         ...(input.reason ? { reason: input.reason } : {}),
       })
       const output = { deleted: result.team.status === "deleted", teamRunID: result.team.id, closure: result.closure }
+      return { output, content: JSON.stringify(output) }
+    },
+  })
+
+  editor.add({
+    name: "team_prune",
+    options: { codemode: false },
+    description:
+      "Main-only: archive deleted (or failed/orphaned with includeFailed/force) team run directories into .omo/team/archive/ and remove their run folders. Preserves teams with unread messages unless force is true.",
+    input: Schema.Struct({
+      teamRunID: Schema.optional(Schema.String),
+      includeFailed: Schema.optional(Schema.Boolean),
+      force: Schema.optional(Schema.Boolean),
+      dryRun: Schema.optional(Schema.Boolean),
+    }),
+    output: Schema.Unknown,
+    execute: async (input: any, context: any): Promise<ToolResult> => {
+      const output = await pruneTeams(deps, context.sessionID, {
+        ...(input.teamRunID ? { teamRunID: input.teamRunID } : {}),
+        ...(input.includeFailed ? { includeFailed: true } : {}),
+        ...(input.force ? { force: true } : {}),
+        ...(input.dryRun ? { dryRun: true } : {}),
+      })
       return { output, content: JSON.stringify(output) }
     },
   })
