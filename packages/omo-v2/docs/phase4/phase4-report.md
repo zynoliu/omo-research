@@ -122,6 +122,7 @@ Phase 4 交付 Team 和 TUI 三视图。Team 复用既有 child session、TaskRe
 | 邮箱 `.delivering-` 在成员 settle 时自动 ack | DONE，单测通过 | `team.test.ts` "ack on settle" |
 | 双写成员并行 + 各自 `worktree_merge` + `/team-close` + `/team-prune` + `no-false-success` | DONE，真实宿主通过 | `team-parallel-real-host/result.json`、`team-parallel-real-host/no-false-success.json`（模型 `opencode/nemotron-3.5-lightning-free`） |
 | facts 自动触发（会话结束自动抽取落盘 + 第二会话 `memory_search` 召回） | DONE，真实宿主通过 | `memory-facts-auto-real-host/result.json`（模型 `opencode/flint-40b-free`） |
+| 全链路纯模型驱动端到端（`/plan` + `plan_interview` + `plan-reviewer` + `/approve` + `/execute` + `executor` + `command_record` + `ledger_append` + `task_complete` + 五道门/`gate_replay` + `plan_item_update` + `bun test` + `no-false-success` + 实机 TUI） | DONE，真实宿主通过（零 handler 捷径） | `full-e2e-real-host/result.json`、`full-e2e-real-host/no-false-success.json`、`full-e2e-real-host/tui-plan-screen.txt`（模型 `opencode/nemotron-3.5-lightning-free`） |
 
 测试基线：254 pass / 0 fail / 1130 expect / 30 files。
 
