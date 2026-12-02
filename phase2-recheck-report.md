@@ -159,7 +159,7 @@ bun test
 
 ## 真实宿主补证
 
-- **最终 merge 已补跑**：`review-recheck-8/final-merge-receipt/result.json`，真实 main/executor session、`command_record` receipt、五门、replay、绑定 review 和 `worktree_merge` 均通过；`mainFile: FINAL-MERGE`，merge commit `8e652e76...`。
+- **最终 merge 已补跑**：`review-recheck-8/final-merge-receipt/result.json`，真实 main/executor session、`command_record` receipt、五门、replay、绑定 review 和 `worktree_merge` handler 均通过；`mainFile: FINAL-MERGE`，merge commit `8e652e76...`。说明：该证据通过 `registerTools` 直接调用 handler，不是 host tool dispatch；session、git worktree、receipt 和 merge 都是真实执行。
 - **QA browser 已补证**：`review-recheck-8/qa-browser-host/result.json` 的 qa `toolsBefore`/`toolsAfter` 都包含 `qa_browser`；宿主内建名 `browser` 被占用，因此宿主可见名用 `qa_browser`，原 `browser` handler 保留兼容。
 - **W8 TUI 已加载并跑通**：`review-recheck-8/tui-real/` 保存了真实 PTY 的 `dialog.txt`、`success.txt`、`terminal.png`、`host.log`、`plan.md` 和 `progress.json`；host log 显示 `src/tui.ts` entrypoint 与 `plugins=15`，取消前后计划文件数均为 2。
 - `review-recheck-8/roles-presence/result.json` 的模型对话因配额失败，不能替代角色真实运行证据。

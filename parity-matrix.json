@@ -1,0 +1,457 @@
+{
+  "meta": {
+    "title": "OpenCode V2 插件预设计 parity matrix v0",
+    "date": "2026-11-29",
+    "anchors": {
+      "opencode": "v2.4.2 fc31a485317970bcf6be7b431a9830aaef875731",
+      "omo": "dev 0fb043dd (5.1.87)",
+      "fork": "fazulfi/omo-v2 port/v2 8907576 (base v5.1.4, @opencode/plugin 2.0.20)"
+    },
+    "statusLegend": {
+      "runtime": "在 v2.4.2 实机验证",
+      "source": "源码审计，未实机验证",
+      "gap": "V2 无直接对应，需要插件实现或 fork"
+    }
+  },
+  "roles": [
+    {
+      "id": "main",
+      "source": "Native 主会话 + sisyphus 参考",
+      "v2Mode": "primary",
+      "model": "强判断模型，fallback 快模型",
+      "tools": "read, shell(read-only guard), subagent, question; 默认 deny edit/write, quick 例外",
+      "prompt": "编排者 + Intent Gate + 计划访谈 + 六段 brief + 独立验证",
+      "lifecycle": "root session",
+      "workflows": [
+        "所有入口"
+      ],
+      "phase": 1,
+      "acceptance": "能对话、委派、读 diff、跑诊断；默认不能写业务代码；quick 例外可审计",
+      "status": "runtime"
+    },
+    {
+      "id": "plan",
+      "source": "Native ulw-plan skill + plan gate",
+      "v2Mode": "main 的模式",
+      "model": "继承 main，或 plan 模式专属模型",
+      "tools": "read/grep/glob; shell 只读白名单; edit 只允许 .omo/plans",
+      "prompt": "计划模式，sticky，main 主持访谈，不实现",
+      "lifecycle": "main session",
+      "workflows": [
+        "plan"
+      ],
+      "phase": 1,
+      "acceptance": "计划模式外 edit 被拒；shell 只读；do X 仍为 plan X；显式退出",
+      "status": "source"
+    },
+    {
+      "id": "planner",
+      "source": "prometheus 分析角色（参考）",
+      "v2Mode": "subagent",
+      "model": "Fable 5.2 xhigh",
+      "tools": "read/grep/glob/LSP; 不写业务代码",
+      "prompt": "代码库分析、方案对比、草案、open questions",
+      "lifecycle": "child session",
+      "workflows": [
+        "plan"
+      ],
+      "phase": 1,
+      "acceptance": "返回草案和 open questions；不直接访谈用户；不能写业务文件",
+      "status": "source"
+    },
+    {
+      "id": "plan-consultant",
+      "source": "metis (OC) / Native plan-consultant",
+      "v2Mode": "subagent",
+      "model": "Fable 5.2 max",
+      "tools": "只读；不能委派",
+      "prompt": "计划前缺口分析、问题、风险、验收标准",
+      "lifecycle": "child session",
+      "workflows": [
+        "plan"
+      ],
+      "phase": 2,
+      "acceptance": "输出问题和风险；不能写文件；不能 spawn",
+      "status": "source"
+    },
+    {
+      "id": "plan-reviewer",
+      "source": "momus (OC) / Native plan-reviewer",
+      "v2Mode": "subagent",
+      "model": "GPT-6.2 Astra xhigh",
+      "tools": "只读；one-shot；不能 task_send",
+      "prompt": "只评审一个 .omo/plans/*.md",
+      "lifecycle": "child session, one-shot",
+      "workflows": [
+        "plan"
+      ],
+      "phase": 2,
+      "acceptance": "内联计划被拒；只读文件；OKAY/REJECT",
+      "status": "source"
+    },
+    {
+      "id": "executor",
+      "source": "sisyphus-junior (OC)",
+      "v2Mode": "subagent",
+      "model": "category 解析，默认 Sonnet 5.5 medium",
+      "tools": "edit/write/execute/read/grep/glob; deny subagent/question",
+      "prompt": "Focused executor，直接执行，不重新规划",
+      "lifecycle": "child session",
+      "workflows": [
+        "execute",
+        "quick"
+      ],
+      "phase": 1,
+      "acceptance": "实现小任务，跑测试，返回改动文件与证据",
+      "status": "runtime"
+    },
+    {
+      "id": "deep-executor",
+      "source": "hephaestus (OC)",
+      "v2Mode": "subagent",
+      "model": "GPT 系，高推理档",
+      "tools": "完整执行 + 可选 subagent（需要 depth 2）",
+      "prompt": "自主深度执行，探索、计划、执行、验证",
+      "lifecycle": "child session",
+      "workflows": [
+        "execute"
+      ],
+      "phase": 2,
+      "acceptance": "多步自主任务；若委派，depth 2 生效",
+      "status": "gap"
+    },
+    {
+      "id": "todo-runner",
+      "source": "atlas (OC)",
+      "v2Mode": "subagent 或 primary",
+      "model": "Sonnet 5.5 或更强",
+      "tools": "read/edit/execute + subagent（需要 depth 2）",
+      "prompt": "conductor，按计划分波，勾选，Final Wave",
+      "lifecycle": "child session 或 primary",
+      "workflows": [
+        "execute"
+      ],
+      "phase": 2,
+      "acceptance": "读计划，分波 spawn executor，勾选，Final Wave",
+      "status": "gap"
+    },
+    {
+      "id": "oracle",
+      "source": "oracle (OC)",
+      "v2Mode": "subagent",
+      "model": "GPT-5.6 Sol xhigh",
+      "tools": "只读；deny write/edit/subagent",
+      "prompt": "只读高智力顾问，先结论后证据",
+      "lifecycle": "child session",
+      "workflows": [
+        "review",
+        "plan"
+      ],
+      "phase": 1,
+      "acceptance": "给建议；不能写文件；不能委派",
+      "status": "source"
+    },
+    {
+      "id": "explore",
+      "source": "explore (OC) / Native explore",
+      "v2Mode": "subagent",
+      "model": "快速模型链",
+      "tools": "read/grep/glob/shell(read-only)/LSP; deny write",
+      "prompt": "并行搜索，结构化结果，绝对路径",
+      "lifecycle": "child session",
+      "workflows": [
+        "research",
+        "plan",
+        "execute"
+      ],
+      "phase": 1,
+      "acceptance": "并行搜索并返回绝对路径；不能写",
+      "status": "source"
+    },
+    {
+      "id": "librarian",
+      "source": "librarian (OC) / Native librarian",
+      "v2Mode": "subagent",
+      "model": "快速模型链",
+      "tools": "webfetch/websearch/read; deny write",
+      "prompt": "外部文档与 OSS 研究，permalink 证据",
+      "lifecycle": "child session",
+      "workflows": [
+        "research"
+      ],
+      "phase": 1,
+      "acceptance": "带版本和链接的证据；不能写",
+      "status": "source"
+    },
+    {
+      "id": "multimodal-looker",
+      "source": "multimodal-looker (OC)",
+      "v2Mode": "subagent",
+      "model": "GPT-5.6 Sol low / vision",
+      "tools": "仅附件读取；不能 spawn",
+      "prompt": "解释图片、PDF、图表，只返回所需信息",
+      "lifecycle": "child session",
+      "workflows": [
+        "research",
+        "review"
+      ],
+      "phase": 2,
+      "acceptance": "分析附件；不重新加载路径；不 spawn",
+      "status": "source"
+    },
+    {
+      "id": "code-reviewer",
+      "source": "Native code-reviewer",
+      "v2Mode": "subagent",
+      "model": "unspecified-high",
+      "tools": "read/grep/glob/shell + write report; 不改产品代码",
+      "prompt": "skeptical but fair；正确性、范围、测试、slop",
+      "lifecycle": "child session",
+      "workflows": [
+        "review"
+      ],
+      "phase": 2,
+      "acceptance": "写评审报告；不改产品代码；CLEAR/WATCH/BLOCK",
+      "status": "source"
+    },
+    {
+      "id": "qa-executor",
+      "source": "Native qa-executor",
+      "v2Mode": "subagent",
+      "model": "deep-low / unspecified-low",
+      "tools": "read/shell/write report; 真实 surface",
+      "prompt": "真实场景 QA，每个 PASS 指向 artifact",
+      "lifecycle": "child session",
+      "workflows": [
+        "review"
+      ],
+      "phase": 3,
+      "acceptance": "手工 QA 矩阵；每个 PASS 有非空 artifact",
+      "status": "source"
+    },
+    {
+      "id": "gate-reviewer",
+      "source": "Native gate-reviewer",
+      "v2Mode": "subagent",
+      "model": "deep-high / unspecified-high",
+      "tools": "read/shell/write report; 只读产品",
+      "prompt": "最终门，复现成功声明，APPROVE/REJECT",
+      "lifecycle": "child session",
+      "workflows": [
+        "review"
+      ],
+      "phase": 3,
+      "acceptance": "复现关键声明；拒绝时给 criterion id",
+      "status": "source"
+    },
+    {
+      "id": "docs",
+      "source": "新增",
+      "v2Mode": "subagent 或 writing category + executor",
+      "model": "writing category",
+      "tools": "read/write docs; 可选 build",
+      "prompt": "README、变更说明、文档站",
+      "lifecycle": "child session",
+      "workflows": [
+        "docs"
+      ],
+      "phase": 3,
+      "acceptance": "文档构建通过；不涉及产品代码",
+      "status": "gap"
+    }
+  ],
+  "categories": [
+    {
+      "id": "quick",
+      "model": "GPT-6 Luna Fast low",
+      "chain": "长 fallback",
+      "variant": "low",
+      "delta": "最小开销，直接结果",
+      "tools": "工作集最小",
+      "gate": "不适合开放式/跨模块",
+      "phase": 1,
+      "acceptance": "单文件小改，返回证据"
+    },
+    {
+      "id": "visual-engineering",
+      "model": "Gemini 4 Argon low",
+      "chain": "fallback",
+      "variant": "low",
+      "delta": "设计系统优先，读 5-10 个现有组件，禁止硬编码",
+      "tools": "read/edit/execute + 浏览器",
+      "gate": "UI 任务",
+      "phase": 2,
+      "acceptance": "桌面和移动宽度截图通过"
+    },
+    {
+      "id": "artistry",
+      "model": "Fable 5.2 max",
+      "chain": "fallback",
+      "variant": "max",
+      "delta": "多方向发散，novelty 与 coherence 取舍",
+      "tools": "工作集",
+      "gate": "高创意任务",
+      "phase": 3,
+      "acceptance": "至少两个方向与取舍理由"
+    },
+    {
+      "id": "deep-low",
+      "model": "GPT-6.2 Sol medium",
+      "chain": "精确门控",
+      "variant": "medium",
+      "delta": "一个目标一个交付物，修因不修表",
+      "tools": "工作集",
+      "gate": "requiresModel + fallback",
+      "phase": 1,
+      "acceptance": "根因修复，测试通过"
+    },
+    {
+      "id": "deep-high",
+      "model": "GPT-6.2 Astra high",
+      "chain": "精确门控",
+      "variant": "high",
+      "delta": "中心决策无法只靠证据判定，读所有相关文件",
+      "tools": "工作集",
+      "gate": "requiresModel + fallback",
+      "phase": 2,
+      "acceptance": "跨包/契约变更通过验证"
+    },
+    {
+      "id": "ultrabrain",
+      "model": "GPT-6.2 Astra max",
+      "chain": "精确门控",
+      "variant": "max",
+      "delta": "逻辑密集，结论要自我反驳，给一个推荐",
+      "tools": "工作集",
+      "gate": "requiresModel + fallback",
+      "phase": 2,
+      "acceptance": "结论有反例和证据"
+    },
+    {
+      "id": "unspecified-low",
+      "model": "Sonnet 5.5 medium",
+      "chain": "长 fallback",
+      "variant": "medium",
+      "delta": "短增量，靠模型核心和调用方提示",
+      "tools": "工作集",
+      "gate": "无专门分类",
+      "phase": 1,
+      "acceptance": "少量文件改动"
+    },
+    {
+      "id": "unspecified-high",
+      "model": "Opus 5.5 medium",
+      "chain": "fallback",
+      "variant": "medium",
+      "delta": "跨系统广度，调查所有调用方、测试、文档、CI",
+      "tools": "工作集",
+      "gate": "无专门分类",
+      "phase": 2,
+      "acceptance": "覆盖所有可观察 surface"
+    },
+    {
+      "id": "writing",
+      "model": "Gemini 4 Argon low",
+      "chain": "fallback",
+      "variant": "low",
+      "delta": "读者、起草、润色，反 AI slop",
+      "tools": "read/write",
+      "gate": "写作任务",
+      "phase": 2,
+      "acceptance": "文风检查通过"
+    },
+    {
+      "id": "architect",
+      "model": "Fable 5.2 xhigh",
+      "chain": "Native 独有",
+      "variant": "xhigh",
+      "delta": "系统设计，至少两个方案与权衡",
+      "tools": "工作集",
+      "gate": "大图景 lane",
+      "phase": 2,
+      "acceptance": "方案对比与推荐"
+    }
+  ],
+  "workflows": [
+    {
+      "id": "plan",
+      "trigger": "/plan 或 plan agent",
+      "owner": "main + planner + plan-consultant + plan-reviewer",
+      "primitives": "agent.transform, session.context, permissions, child sessions, storage",
+      "phase": 1,
+      "acceptance": "计划文件只写 .omo/plans，plan gate 生效"
+    },
+    {
+      "id": "execute",
+      "trigger": "/execute 或 ulw-execute",
+      "owner": "todo-runner + executor",
+      "primitives": "subagent, background-result, storage, worktree",
+      "phase": 2,
+      "acceptance": "分波执行、勾选、Final Wave"
+    },
+    {
+      "id": "goal",
+      "trigger": "/goal",
+      "owner": "main + goal plugin",
+      "primitives": "experimental.idle, session.generate, storage, synthetic",
+      "phase": 1,
+      "acceptance": "目标完成/暂停/恢复可观察"
+    },
+    {
+      "id": "team",
+      "trigger": "team 关键字或工具",
+      "owner": "lead + members",
+      "primitives": "child sessions, storage, rpc, event",
+      "phase": 3,
+      "acceptance": "成员生命周期、邮箱、关闭握手"
+    },
+    {
+      "id": "dag",
+      "trigger": "mass-ulw",
+      "owner": "workflow engine",
+      "primitives": "sessions, storage, event, worktree",
+      "phase": 3,
+      "acceptance": "WAL、checkpoint、依赖前沿、暂停恢复"
+    },
+    {
+      "id": "research",
+      "trigger": "ulw-research",
+      "owner": "team + explore + librarian",
+      "primitives": "sessions, storage, artifacts",
+      "phase": 3,
+      "acceptance": "引用与证据账本"
+    },
+    {
+      "id": "review",
+      "trigger": "review-work / gate",
+      "owner": "code-reviewer + qa-executor + gate-reviewer",
+      "primitives": "child sessions, artifacts, storage",
+      "phase": 2,
+      "acceptance": "报告、artifact、APPROVE/REJECT"
+    },
+    {
+      "id": "handoff",
+      "trigger": "/handoff",
+      "owner": "main",
+      "primitives": "session.fork, synthetic, storage",
+      "phase": 3,
+      "acceptance": "跨会话交接可恢复"
+    },
+    {
+      "id": "stop-continuation",
+      "trigger": "/stop-continuation",
+      "owner": "main",
+      "primitives": "storage, experimental.idle",
+      "phase": 2,
+      "acceptance": "停止后不再自动继续"
+    },
+    {
+      "id": "quick",
+      "trigger": "直接任务或 quick category",
+      "owner": "main 或 executor",
+      "primitives": "agent.transform, permissions",
+      "phase": 1,
+      "acceptance": "单文件小改，不进入完整计划"
+    }
+  ]
+}

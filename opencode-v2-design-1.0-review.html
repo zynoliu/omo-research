@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenCode V2 插件 1.0 设计评审结论</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body {
+    margin: 0;
+    background: light-dark(#fbfaf6, #0f100e);
+    color: light-dark(#1b1b18, #ecebe4);
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
+    font-size: 16px;
+    line-height: 1.72;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .page { width: 100%; max-width: 1060px; margin: 0 auto; padding: 0 clamp(.8rem, 3vw, 1.6rem) 5rem; }
+  .skip { position: absolute; left: -9999px; top: 0; background: light-dark(#fbfaf6, #0f100e); color: light-dark(#1b1b18, #ecebe4); padding: .5rem .75rem; z-index: 10; }
+  .skip:focus { left: 1rem; top: 1rem; outline: 2px solid light-dark(#2e5d4f, #8fc7b4); }
+  header { padding: 3rem 0 2rem; border-bottom: 1px solid light-dark(#e4e2da, #2a2b27); }
+  .kicker { margin: 0 0 .7rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: light-dark(#6b6a62, #a5a49a); }
+  h1 { margin: 0 0 .8rem; max-width: 24ch; font-family: ui-serif, Georgia, "Songti SC", "Noto Serif CJK SC", serif; font-size: clamp(2rem, 5vw, 3.1rem); font-weight: 600; line-height: 1.1; letter-spacing: -.03em; }
+  .deck { margin: 0 0 1.3rem; max-width: 68ch; font-size: 1.06rem; color: light-dark(#5f5e57, #a8a79d); }
+  .meta { display: flex; flex-wrap: wrap; gap: .4rem 1rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .74rem; color: light-dark(#6b6a62, #a5a49a); }
+  .meta span { display: inline-flex; align-items: center; gap: .4rem; }
+  .meta span + span::before { content: ""; width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: .45; }
+  .toc { margin: 1.8rem 0 0; padding: 1rem 0 0; border-top: 1px solid light-dark(#e4e2da, #2a2b27); font-size: .84rem; }
+  .toc a { display: inline-flex; margin: 0 1.1rem .35rem 0; color: light-dark(#5f5e57, #a8a79d); text-decoration: none; }
+  .toc a:hover { color: light-dark(#2e5d4f, #8fc7b4); }
+  main { padding-top: .5rem; }
+  h2 { margin: 3.8rem 0 1rem; padding-top: .9rem; border-top: 1px solid light-dark(#e4e2da, #2a2b27); font-size: 1.5rem; font-weight: 600; line-height: 1.25; letter-spacing: -.02em; }
+  h3 { margin: 2rem 0 .6rem; font-size: 1.06rem; font-weight: 600; }
+  p { margin: 0 0 1rem; max-width: 82ch; }
+  ul, ol { margin: 0 0 1rem; padding-left: 1.25rem; }
+  li { margin: .35rem 0; max-width: 82ch; }
+  li::marker { color: light-dark(#6b6a62, #a5a49a); }
+  strong { font-weight: 600; }
+  code { padding: .1em .35em; border-radius: 4px; background: color-mix(in srgb, currentColor 6%, transparent); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .86em; overflow-wrap: anywhere; }
+  a { color: light-dark(#2e5d4f, #8fc7b4); text-underline-offset: .18em; }
+  a:focus-visible { outline: 2px solid light-dark(#2e5d4f, #8fc7b4); outline-offset: 3px; border-radius: 2px; }
+
+  .verdict { margin: 2rem 0 1rem; padding: 1.4rem 1.5rem; border: 1px solid light-dark(#d9d5c8, #34362f); border-left: 4px solid light-dark(#8a3d2b, #d98b73); border-radius: 12px; background: light-dark(#f6f1e7, #191914); }
+  .verdict .vlabel { display: inline-block; margin-bottom: .45rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .7rem; letter-spacing: .05em; text-transform: uppercase; color: light-dark(#8a3d2b, #d98b73); }
+  .verdict h2 { margin: 0 0 .5rem; padding: 0; border: 0; font-size: clamp(1.4rem, 3vw, 1.9rem); }
+  .verdict p { margin: 0; max-width: 76ch; }
+
+  .score-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .7rem; margin: 1.2rem 0 1.5rem; }
+  .score { padding: .9rem .95rem; border: 1px solid light-dark(#e4e2da, #2a2b27); border-radius: 10px; background: light-dark(#fdfcf8, #141512); }
+  .score .dim { font-size: .82rem; font-weight: 600; line-height: 1.35; }
+  .score .who { margin-top: .15rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .66rem; color: light-dark(#6b6a62, #a5a49a); }
+  .score .dots { display: flex; gap: .22rem; margin: .55rem 0 .35rem; }
+  .score .dot { width: 7px; height: 7px; border-radius: 50%; background: light-dark(#dedbd0, #30322c); }
+  .score .dot.on { background: light-dark(#2e5d4f, #8fc7b4); }
+  .score .label { font-size: .74rem; color: light-dark(#5f5e57, #a8a79d); line-height: 1.4; }
+
+  .blocker { margin: 1rem 0; padding: 1.1rem 1.2rem; border: 1px solid light-dark(#e4d7cf, #3a2b27); border-radius: 12px; background: light-dark(#fbf7f3, #171311); }
+  .blocker .bhead { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .55rem; }
+  .blocker .bid { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .72rem; color: light-dark(#8a3d2b, #d98b73); }
+  .blocker h3 { margin: 0; font-size: 1.02rem; }
+  .blocker p { margin: .35rem 0; font-size: .92rem; }
+  .blocker .lbl { display: inline-block; min-width: 4.2em; margin-right: .4rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .68rem; color: light-dark(#6b6a62, #a5a49a); }
+
+  .chip { display: inline-block; padding: .08em .45em; border-radius: 99px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .64rem; font-weight: 600; letter-spacing: .02em; }
+  .sev-blocker { background: light-dark(#f3ded7, #3a231e); color: light-dark(#8a3d2b, #f0b6a1); }
+  .sev-major { background: light-dark(#f3ead2, #352c17); color: light-dark(#7a5a1e, #e2c27a); }
+  .sev-minor { background: light-dark(#e8e6de, #26271f); color: light-dark(#5f5e57, #b9b8ae); }
+
+  .dim-head { display: flex; align-items: baseline; gap: .6rem; margin: 2.2rem 0 .4rem; }
+  .dim-head .n { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .72rem; color: light-dark(#6b6a62, #a5a49a); }
+  .dim-head h3 { margin: 0; }
+  details.finding { margin: .55rem 0; border: 1px solid light-dark(#e4e2da, #2a2b27); border-radius: 10px; background: light-dark(#fdfcf8, #141512); }
+  details.finding > summary { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .7rem .9rem; cursor: pointer; list-style: none; }
+  details.finding > summary::-webkit-details-marker { display: none; }
+  details.finding > summary::before { content: "+"; width: .8rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: light-dark(#6b6a62, #a5a49a); }
+  details.finding[open] > summary::before { content: "−"; }
+  details.finding .fid { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .7rem; color: light-dark(#6b6a62, #a5a49a); }
+  details.finding .ftitle { font-size: .9rem; font-weight: 600; }
+  .fbody { padding: 0 .9rem .9rem 2.2rem; }
+  .fbody p { margin: .35rem 0; font-size: .9rem; }
+  .fbody .lbl { display: inline-block; min-width: 4.4em; margin-right: .4rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .66rem; color: light-dark(#6b6a62, #a5a49a); }
+  .fbody .src { margin-top: .6rem; font-size: .74rem; color: light-dark(#6b6a62, #a5a49a); }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; margin: 1rem 0 1.5rem; }
+  .panel { padding: 1rem 1.1rem; border: 1px solid light-dark(#e4e2da, #2a2b27); border-radius: 10px; background: light-dark(#fdfcf8, #141512); }
+  .panel h3 { margin: 0 0 .45rem; font-size: .95rem; }
+  .panel p, .panel li { font-size: .88rem; }
+  .panel ul { margin: 0; }
+
+  .actions { counter-reset: action; }
+  .action { display: grid; grid-template-columns: 4.2rem 1fr; gap: .8rem; padding: .8rem 0; border-bottom: 1px solid light-dark(#e9e6dc, #252720); }
+  .action:last-child { border-bottom: 0; }
+  .action .pri { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .7rem; color: light-dark(#8a3d2b, #d98b73); }
+  .action .atitle { font-weight: 600; font-size: .92rem; }
+  .action .adone { margin-top: .15rem; font-size: .84rem; color: light-dark(#5f5e57, #a8a79d); }
+
+  .q { margin: .8rem 0; padding: .85rem 1rem; border-left: 2px solid light-dark(#2e5d4f, #8fc7b4); background: light-dark(#f6f7f3, #131713); }
+  .q .qt { font-weight: 600; font-size: .92rem; }
+  .q .qo, .q .qr { margin-top: .2rem; font-size: .85rem; color: light-dark(#5f5e57, #a8a79d); }
+
+  .roster { width: 100%; border-collapse: collapse; font-size: .84rem; margin: 1rem 0 1.5rem; }
+  .roster th, .roster td { padding: .55rem .6rem; text-align: left; vertical-align: top; border-bottom: 1px solid light-dark(#e9e6dc, #252720); }
+  .roster th { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .66rem; font-weight: 600; letter-spacing: .03em; color: light-dark(#6b6a62, #a5a49a); }
+  .roster td { overflow-wrap: anywhere; }
+  .prov { display: flex; flex-wrap: wrap; gap: .5rem 1.4rem; margin: .8rem 0 1rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .74rem; color: light-dark(#5f5e57, #a8a79d); }
+  .note { margin: 1rem 0; padding: .9rem 1rem; border: 1px solid light-dark(#e4e2da, #2a2b27); border-radius: 10px; background: light-dark(#f7f7f2, #141512); font-size: .86rem; color: light-dark(#5f5e57, #a8a79d); }
+  footer { margin-top: 4rem; padding-top: 1.4rem; border-top: 1px solid light-dark(#e4e2da, #2a2b27); color: light-dark(#6b6a62, #a5a49a); font-size: .8rem; }
+
+  @media (max-width: 860px) {
+    .score-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .two-col { grid-template-columns: 1fr; }
+    .action { grid-template-columns: 3.4rem 1fr; }
+  }
+  @media (max-width: 520px) {
+    .score-grid { grid-template-columns: 1fr; }
+    h1 { max-width: 18ch; }
+    .verdict { padding: 1.1rem; }
+    details.finding > summary { align-items: flex-start; }
+    .fbody { padding-left: .9rem; }
+    .roster, .roster thead, .roster tbody, .roster tr, .roster th, .roster td { display: block; }
+    .roster thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .roster tr { padding: .6rem 0; border-bottom: 1px solid light-dark(#e4e2da, #2a2b27); }
+    .roster td { display: block; padding: .15rem 0; border: 0; }
+    .roster td::before { content: attr(data-label) "  "; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .64rem; color: light-dark(#6b6a62, #a5a49a); }
+  }
+  @media print {
+    body { background: #fff; color: #111; }
+    .page { max-width: none; padding: 0; }
+    .toc, .skip { display: none; }
+    details.finding { break-inside: avoid; }
+    details.finding > summary { list-style: none; }
+    details.finding .fbody { display: block; }
+    a { color: #111; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<div class="page">
+<header>
+  <p class="kicker">AI design review · adversarial meeting</p>
+  <h1>OpenCode V2 插件 1.0 设计评审结论</h1>
+  <p class="deck">五维正交评审，三轮互攻。方向成立，但当前 1.0 不能进入 Phase 1；先解决 5 个阻断项和 1 个高风险项，再复审。</p>
+  <div class="meta">
+    <span>2026-11-29</span>
+    <span>opencode-v2-design-1.0.html / .md（2,870 行 / 66,444 字）</span>
+    <span>5 位评审员 × 3 轮对抗评审（40 条独立发现）</span>
+    <span>修订后复审</span>
+  </div>
+  <nav class="toc" aria-label="目录">
+    <a href="#verdict">结论</a>
+    <a href="#scorecard">记分牌</a>
+    <a href="#blockers">阻断与高风险</a>
+    <a href="#findings">发现登记册</a>
+    <a href="#holds">站得住的部分</a>
+    <a href="#conceded">被驳倒的指控</a>
+    <a href="#actions">修订清单</a>
+    <a href="#questions">待拍板</a>
+    <a href="#meeting">会议记录</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section id="verdict" class="verdict">
+    <span class="vlabel">Verdict · REVISE</span>
+    <h2>修订后复审</h2>
+    <p>设计的方向、文档结构和证据意识已经达到团队评审的基线，但当前 1.0 不能进入 Phase 1 实现。6 个阻断/高风险项集中在任务完成与输出契约、计划批准与哈希权威、执行状态与恢复、权限边界、Phase 门禁、证据保留。它们不是文字瑕疵，而是继续实现会返工或产生错误结果的机制缺口。</p>
+  </section>
+
+  <section id="scorecard">
+    <h2>评审记分牌</h2>
+    <p>五个维度按“能否进入下一阶段”评分，而不是按文档完整度评分。1 分代表该维度存在阻断项，5 分代表可以按现文档执行。</p>
+    <div class="score-grid">
+      
+      <div class="score">
+        <div class="dim">产品范围</div>
+        <div class="who">P · Product Scope</div>
+        <div class="dots" aria-label="3 / 5"><span class="dot on"></span><span class="dot on"></span><span class="dot on"></span><span class="dot "></span><span class="dot "></span></div>
+        <div class="label">方向成立，Phase 范围与验收标签需收窄</div>
+      </div>
+      <div class="score">
+        <div class="dim">宿主事实</div>
+        <div class="who">H · Host Reality</div>
+        <div class="dots" aria-label="2 / 5"><span class="dot on"></span><span class="dot on"></span><span class="dot "></span><span class="dot "></span><span class="dot "></span></div>
+        <div class="label">默认 spawn 路径未证明，输出契约未定义</div>
+      </div>
+      <div class="score">
+        <div class="dim">状态与存储</div>
+        <div class="who">S · State &amp; Storage</div>
+        <div class="dots" aria-label="2 / 5"><span class="dot on"></span><span class="dot on"></span><span class="dot "></span><span class="dot "></span><span class="dot "></span></div>
+        <div class="label">计划哈希、状态所有权、恢复与多会话</div>
+      </div>
+      <div class="score">
+        <div class="dim">安全边界</div>
+        <div class="who">X · Security</div>
+        <div class="dots" aria-label="2 / 5"><span class="dot on"></span><span class="dot on"></span><span class="dot "></span><span class="dot "></span><span class="dot "></span></div>
+        <div class="label">shell 参数、项目配置、action 词表、子会话继承</div>
+      </div>
+      <div class="score">
+        <div class="dim">交付与验收</div>
+        <div class="who">D · Delivery</div>
+        <div class="dots" aria-label="2 / 5"><span class="dot on"></span><span class="dot on"></span><span class="dot "></span><span class="dot "></span><span class="dot "></span></div>
+        <div class="label">Phase 门禁与验收矩阵不可执行</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="blockers">
+    <h2>必须先解决的阻断与高风险项</h2>
+    <p>以下问题是继续往下做会返工或产生错误结果的问题。前五条是阻断项，最后一条是高风险项。每条都给出最小修复和验收口径。</p>
+    
+    <article class="blocker">
+      <div class="bhead">
+        <span class="bid">B1</span>
+        <span class="chip sev-blocker">阻断</span>
+        <h3>任务完成与输出契约未闭环</h3>
+      </div>
+      <p><span class="lbl">判断</span>§39.1 把 session.create 加 session.prompt 写成默认 spawn 算法，但完成通知由内置 subagent 的 Job 链路产生。插件 Context 没有 job 与 subagents，只有包装内置 subagent 或 adapter 到宿主 Job 才能拿到回执。§14.4 列了三条路却没有选，P0-4 也不要求回执。task_output 的读取视图是下一次请求的投影，TaskRecord 没有 output 字段。</p>
+      <p><span class="lbl">证据</span>§14.4、§39.1、§39.2、§39.3、§47.3 P0-4、§47.6；预设计 2.4.2 能力矩阵的“子会话与 subagent”行；宿主 packages/plugin/src/promise/plugin.ts 的 Context、packages/core/src/tool/plugin/subagent.ts。</p>
+      <p><span class="lbl">后果</span>Phase 0 最可能出现的结局是子会话能创建、父会话收不到完成回执，TaskRecord 停在 running。2A 的 idle 续跑、/tasks 和 task 控制面都建在这个假设上。</p>
+      <p><span class="lbl">最小修复</span>把默认 spawn 路径写成唯一契约：包装内置 subagent，或显式 adapter 到 Job/SubagentJob，或 fork。P0-4 改成必须观察到一次后台回执。TaskRecord 增加 output/result 摘要与等待语义。</p>
+      <p class="src">来源：H1、H2、D2、P3</p>
+    </article>
+    <article class="blocker">
+      <div class="bhead">
+        <span class="bid">B2</span>
+        <span class="chip sev-blocker">阻断</span>
+        <h3>计划批准与哈希权威自相矛盾</h3>
+      </div>
+      <p><span class="lbl">判断</span>planHash 覆盖 frontmatter，PlanItem.status 与 evidenceIDs 又在 frontmatter 里，main 完成时回写会改变 hash；canonical 未定义，A-14 只测了反向。更严重的是 execute 模式允许 main 写计划，main 可以同时改计划和 boulder.planHash，篡改检测由被检测者维护。approvedAt 也写在模型可写的 frontmatter，没有独立 /approve。</p>
+      <p><span class="lbl">证据</span>§27.4、§27.5、§36.3、§37.5、§38.5；§14.3 的 assertApproved 与 §15.4/§37.3 的 assertSpawnable 是两个函数。</p>
+      <p><span class="lbl">后果</span>若每项完成回写，第一项后下一次 idle 就 pause；若只在整个计划完成时回写，§38.5 每次读到同一批 pending 项，续跑无法推进。两种读法都停机。若 main 重算 hash，批准后的计划不再是不可变事实。</p>
+      <p><span class="lbl">最小修复</span>planHash 只覆盖不可变计划意图（objective、items 的 id/title/acceptance），进度字段移出计划文件或排除出 hash。增加命令层 /approve，批准记录存到模型不可写的位置；/execute 只认这条记录；boulder 只由命令层写。</p>
+      <p class="src">来源：S1、X3、X4</p>
+    </article>
+    <article class="blocker">
+      <div class="bhead">
+        <span class="bid">B3</span>
+        <span class="chip sev-blocker">阻断</span>
+        <h3>执行状态、恢复与多会话有多个作者</h3>
+      </div>
+      <p><span class="lbl">判断</span>TaskRecord.status 的 7 个值里有 4 个（waiting、succeeded、lost、cancelled）由插件写，§29.1 却把整个 status 判给宿主；NotificationBridge、Recovery、main 三个写者没有 expectedStatus 与事件序。spawn 在 session.create 后才写 childSessionID，崩溃留下孤儿子会话；boulder 无 boot epoch，重启后 active 会被 idle 自动续跑；boulder 是项目级单文件，两个窗口会互相覆盖；续跑只有 idle 触发，失败/中断不触发，签名用不存在的 lastError/lastDiff。</p>
+      <p><span class="lbl">证据</span>§14.4、§14.6、§15.2、§20.1、§27.2、§28.1、§29.1、§31.1、§31.2、§38.5、§39.1；宿主 goal 插件的 processBoot 是现成对照。</p>
+      <p><span class="lbl">后果</span>崩溃恢复无法判断谁写了最终状态；孤儿子会话继续写工作区却不受记录约束；重启后 boulder 在用户未同意时继续写；两个窗口同时 execute 会整体覆盖对方的 planPath、planHash、currentItemID；失败或中断后 execute 静默停摆。</p>
+      <p><span class="lbl">最小修复</span>TaskStore 单写者，其他组件提交带 expectedStatus 与事件序的转换；先落 spawn intent 加 spawnToken 再 create，恢复按父会话反查子会话；boulder 改 per-plan 文件加租约加 boot epoch；续跑触发面补 execution.failed/interrupted 与启动对账，lastError/lastDiff 落库。</p>
+      <p class="src">来源：S2、S3、S4、S5、S6、D7</p>
+    </article>
+    <article class="blocker">
+      <div class="bhead">
+        <span class="bid">B4</span>
+        <span class="chip sev-blocker">阻断</span>
+        <h3>权限边界按名字而不是参数与角色</h3>
+      </div>
+      <p><span class="lbl">判断</span>shell 白名单只到命令名，find -exec/-delete、rg --pre、git diff --output 可绕过；项目配置可覆盖 verificationCommands、mcp.allowlist、plan.requireApproval；action 词表缺 read、MCP、browser、工具名，逻辑词与宿主键没有映射表；子会话继承父 permissions 是整包复制，execute 模式下只读子 agent 会继承宽松规则，qa-executor 还豁免 approved plan；gate-reviewer 要复现但 shell 只读。</p>
+      <p><span class="lbl">证据</span>§17.1、§19.1、§19.2、§19.3、§36.2、§39.1、§41.1、§41.2、§41.4、§43.2、§43.4；宿主 permission 的 action 词表与 session.create 的 permissions 继承。</p>
+      <p><span class="lbl">后果</span>plan/review 的只读可以被一条合法命令绕过；clone 一个带 .omo/omo-v2.jsonc 的仓库就能改验证命令或关审批；execute 模式下只读 reviewer 可能拿到写权限；gate 无法独立复现成功声明。</p>
+      <p><span class="lbl">最小修复</span>shell 改 argv 级策略并限制项目根外路径；项目配置只允许收窄，安全字段只从用户级读取；action 词表补 read 与工具名，逻辑词到宿主键列映射表；spawn 显式传 permissions 为父模式、agent、category 的交集；gate 给受限重放通道。</p>
+      <p class="src">来源：X1、X2、X5、X6、X7、H6、H7</p>
+    </article>
+    <article class="blocker">
+      <div class="bhead">
+        <span class="bid">B5</span>
+        <span class="chip sev-blocker">阻断</span>
+        <h3>Phase 门禁与验收矩阵不可执行</h3>
+      </div>
+      <p><span class="lbl">判断</span>§50 自造了图例中不存在的 P3，A-15 与 A-18..A-20 越界；Phase 0 的验收可观测量与 Phase 1 E4/指标 1 相同，恢复同时计入 Phase 1 E6 与 Phase 2 崩溃对账；P0-8 可选与 A-11 必过冲突；0 假成功有 §27.9 定义，但没有 Phase 1 Epic 拥有测试与重放；E2/E3 退出需要权限，E5 排在后面；FR-8 Router 无 Epic；§41.2 要求至少一条验证命令，§48.2 没引用。</p>
+      <p><span class="lbl">证据</span>§8、§10.1、§10.2、§27.9、§38.4、§41.2、§46.2、§46.3、§47.3、§47.4、§48.1、§48.2、§48.3、§50。</p>
+      <p><span class="lbl">后果</span>同一个 gate 评审可以得出两套结论；Phase 0 通过不能推出 Phase 1 退出；没有 Epic 拥有的测试不会被执行；新项目首次 /execute 的第二道门可能没有命令可跑。</p>
+      <p><span class="lbl">最小修复</span>阶段列由 FR 单向推导并补 P3；Phase 0 只留宿主机制证据；恢复只归一个阶段；§46.2/§46.3 挂到 E5 退出并用只读脚本重放 ledger；Router 单列 Epic；§48.2 引用 §41.2 的验证命令前置并加 E_CONFIG。</p>
+      <p class="src">来源：P1、P2、P3、D1、D3、D4、D8</p>
+    </article>
+    <article class="blocker">
+      <div class="bhead">
+        <span class="bid">B6</span>
+        <span class="chip sev-major">重要</span>
+        <h3>证据保留、失败史与 worktree 清理</h3>
+      </div>
+      <p><span class="lbl">判断</span>artifact 保留期与“不删被引用”的 veto 互斥，导致被 PASS 引用的 artifact 永不过期、配额无回收；artifact 默认 gitignore，ledger 建议提交，仓库里的 PASS 不可重放；ledger 每个 item 一条，不是 attempt 序列，gate 只看到最后一次；恢复对 lost 任务 cleanup worktree 与“不删未提交改动”冲突；TaskEvent/TaskRecord 的 prompt digest、模型与状态历史 7 天后丢失。</p>
+      <p><span class="lbl">证据</span>§14.6、§27.2、§27.8、§27.9、§28.1、§30、§31.3、§33.3、§38.3。</p>
+      <p><span class="lbl">后果</span>证据链要么容量无界，要么审计在 7 天后断；失败 attempt 在交付物里不可见；崩溃恢复可能删掉用户未提交的修复。</p>
+      <p><span class="lbl">最小修复</span>ledger 按 (planItemID, attempt) 追加；artifact 分可提交摘要与可清理原始输出，删除写 artifactExpiredAt 与 sha256；被 ledger 引用的 artifact 按 retention 加 pin 计算；lost 任务先落 git status 与 diff，worktree 保留到用户确认。</p>
+      <p class="src">来源：S7、S8、X8</p>
+    </article>
+  </section>
+
+  <section id="findings">
+    <h2>发现登记册</h2>
+    <p>按维度分组。每条只保留经历过交叉攻击后仍站得住、或被修正后更强的判断；被驳倒的条目单独列在后面的“被驳倒的指控”一节。</p>
+    
+      <div class="dim-head"><span class="n">01</span><h3>产品范围</h3></div>
+      
+<details class="finding sev-major" id="P1">
+  <summary>
+    <span class="fid">P1</span>
+    <span class="chip sev-major">重要</span>
+    <span class="ftitle">§50 阶段列与图例对不上</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>§8 把 P0/P1/P2 按阶段定义，§50 又把同一组字母当纯阶段列并自造了 P3；A-15 标 P2 而 worktree 属 Phase 2，A-18..A-20 的 P3 在图例里不存在。</p>
+    <p><span class="lbl">证据</span>§8、§10.4、§50 A-15、A-18..A-20。</p>
+    <p><span class="lbl">后果</span>评审者无法筛出“本阶段必须全绿”的集合，同一 gate 可以得出两套结论。</p>
+    <p><span class="lbl">最小修复</span>阶段列由 FR 与 §10.4 单向推导，补 P3 或删 P3，每行补 FR 编号。</p>
+    <p><span class="lbl">被攻击</span>host、state、security、delivery 都指出“一名三义”说过头。</p>
+    <p><span class="lbl">防守结果</span>收窄为两条真实碰撞：§8 的优先级带与 §50 的阶段列不一致，A-15/A-18..A-20 越界。</p>
+    
+  </div>
+</details>
+<details class="finding sev-major" id="P2">
+  <summary>
+    <span class="fid">P2</span>
+    <span class="chip sev-major">重要</span>
+    <span class="ftitle">Phase 0/1 验收重叠，恢复被双计</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>Phase 0 的验收可观测量（单文件 /plan 到 /execute、一次 idle 续跑、PASS artifact）与 Phase 1 E4/指标 1 相同；恢复同时计入 Phase 1 E6 与 Phase 2 崩溃对账。§47.5 要求 harvest 稳定 schema/adapter/测试 harness，与“Phase 0 不承诺代码沿用”矛盾。</p>
+    <p><span class="lbl">证据</span>§10.1、§10.2、§47.3、§47.4、§47.5、§48.1、§49.1。</p>
+    <p><span class="lbl">后果</span>Phase 1 结束时没有新增能力作为退出证据；Phase 0 的产出定位不清，要么是抛弃型 spike，要么已经是 Phase 1。</p>
+    <p><span class="lbl">最小修复</span>Phase 0 只交机制证据；删 §49.1 的重复恢复行，保留 E6；明确 harvest 的边界。</p>
+    <p><span class="lbl">被攻击</span>host、security、delivery 指出“三个阶段没有唯一能力差”过强。</p>
+    <p><span class="lbl">防守结果</span>收窄为两处硬重叠：Phase 0 验收与 E4，恢复双计。</p>
+    
+  </div>
+</details>
+<details class="finding sev-major" id="P3">
+  <summary>
+    <span class="fid">P3</span>
+    <span class="chip sev-major">重要</span>
+    <span class="ftitle">0 假成功没有 Epic 拥有测试与重放</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>§27.9 定义了 PASS 必须有非空 artifact、真实 diff、exitCode，但四条全过仍可能是“跑了一条永远通过的命令”。§46.2/§46.3 有场景与夹具，却没有 Phase 1 Epic 拥有它们；门 2 在 Phase 1 产出命令证据，但没有重放规则。</p>
+    <p><span class="lbl">证据</span>§10.2、§27.9、§38.4、§46.2、§46.3、§48.1、§48.2。</p>
+    <p><span class="lbl">后果</span>0 假成功在退出判定里仍是一条断言，测试可能写了但不在关键路径上执行。</p>
+    <p><span class="lbl">最小修复</span>把 §46.2/§46.3 挂到 E5 退出；用只读脚本重放 ledger 命令并比对 exitCode 与输出哈希；不新增 gate-reviewer。</p>
+    <p><span class="lbl">被攻击</span>host、state、delivery 指出 Phase 1 有门 2 与夹具，不是只有 main 自述。</p>
+    <p><span class="lbl">防守结果</span>收窄为“有测试但无 Epic 拥有、无重放规则”。</p>
+    
+  </div>
+</details>
+<details class="finding sev-major" id="P5">
+  <summary>
+    <span class="fid">P5</span>
+    <span class="chip sev-major">重要</span>
+    <span class="ftitle">quick 没有定义触发者与阈值</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>§15.1 画了 main 到 quick 的迁移，§41.1 给 main 写权限的 quick 例外，§39.1 又用同一个例外放行写能力 agent 的 spawn，但 §16.2 与 §35.1 都没有 /quick，§36.2/36.3 也没有进入 quick 的流程，阈值仍是开放问题。</p>
+    <p><span class="lbl">证据</span>§15.1、§16.2、§35.1、§36.2、§36.3、§39.1、§41.1。</p>
+    <p><span class="lbl">后果</span>quick 例外不可审查：即使补了 /quick，也无从判定何时允许 main 写业务代码或 spawn 写能力 agent。</p>
+    <p><span class="lbl">最小修复</span>给 quick 显式入口，记录 reason；阈值写成可判定配置；补一条“quick 写入超阈值必须被拒”的 A 行。</p>
+    <p><span class="lbl">被攻击</span>host、security 指出“要么绕过要么死代码”是假二分。</p>
+    <p><span class="lbl">防守结果</span>收窄为“触发者与阈值未定义，例外不可审查”。</p>
+    
+  </div>
+</details>
+<details class="finding sev-major" id="P6">
+  <summary>
+    <span class="fid">P6</span>
+    <span class="chip sev-major">重要</span>
+    <span class="ftitle">命令面两张表不一致，/goal 归属未写</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>§16.2 六条命令不含 /goal 与 /cancel，§35.1 九条含，§35.2 又把该表定义为可以改模式、改权限、写状态的硬入口；/goal 没有实体、模式与 owner，无法判断是宿主透传还是插件实现。</p>
+    <p><span class="lbl">证据</span>§16.2、§25、§35.1、§35.2、§36.1。</p>
+    <p><span class="lbl">后果</span>实现者不知道 /goal 该不该注册；若注册，会与宿主内置 goal 同名，覆盖行为不确定。</p>
+    <p><span class="lbl">最小修复</span>命令表加“来源”列（宿主/插件），删重名条目；明确 /goal 复用宿主 goal 还是插件实现。</p>
+    <p><span class="lbl">被攻击</span>security、host 指出“第二续跑引擎、必然双跑”是推断。</p>
+    <p><span class="lbl">防守结果</span>收窄为命令面两表不一致与 /goal 归属未写。</p>
+    
+  </div>
+</details>
+<details class="finding sev-minor" id="P7">
+  <summary>
+    <span class="fid">P7</span>
+    <span class="chip sev-minor">次要</span>
+    <span class="ftitle">全量劳动力层不可证伪，Native 7 无处可查</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>目标承诺全量劳动力层、不删能力，但没有枚举基准；Native 7 在本文与预设计里查不到；roster 表把 team、DAG、memory 三个子系统填进角色阶段。</p>
+    <p><span class="lbl">证据</span>§2、§7.1、§17.4、§17.5。</p>
+    <p><span class="lbl">后果</span>无人能判定 Phase 3 full parity 是 16 个角色、Native 7 个还是全部能力。</p>
+    <p><span class="lbl">最小修复</span>一张枚举表，每行一个角色或子系统、一个阶段、实现或不实现；与 parity-matrix 的差异逐行记录理由。</p>
+    
+    
+    
+  </div>
+</details>
+<details class="finding sev-minor" id="P8">
+  <summary>
+    <span class="fid">P8</span>
+    <span class="chip sev-minor">次要</span>
+    <span class="ftitle">外部用户安装标准依赖未决定的分发渠道</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>§5.3 要求外部用户 30 分钟装好，E7 退出标准也写外部用户可安装；但 1.0 只支持本地绝对路径，npm 发布未定，非目标又写不做商业发行准备。</p>
+    <p><span class="lbl">证据</span>§5.3、§22.1、§22.2、§43.1、§48.1 E7、§51。</p>
+    <p><span class="lbl">后果</span>E7 在 Phase 1 不可测，外部用户没有可安装物。</p>
+    <p><span class="lbl">最小修复</span>External User 降为 Phase 2+，或改写成“拿到仓库的人”；npm 发布改成 Phase 1 显式 go/no-go。</p>
+    
+    
+    
+  </div>
+</details>
+      <div class="dim-head"><span class="n">02</span><h3>宿主事实</h3></div>
+      
+<details class="finding sev-major" id="H2">
+  <summary>
+    <span class="fid">H2</span>
+    <span class="chip sev-major">重要</span>
+    <span class="ftitle">task_output 缺可持久化的输出契约</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>ctx.session.context 能读消息，但该视图是下一次请求的投影，经压缩与 tool part 归一；TaskRecord 没有 output 字段，experimental.session.wait 返回 void。task_output 的第二次读取与等待语义没有定义。</p>
+    <p><span class="lbl">证据</span>§27.2、§39.2、§39.3；宿主 packages/plugin/src/promise/session.ts 的 SessionContext 与 SessionDomain。</p>
+    <p><span class="lbl">后果</span>main 拿到通知后，task_output 可能给出与磁盘历史不一致的输出；/task 只能显示状态不能显示输出。</p>
+    <p><span class="lbl">最小修复</span>定义输出来源（通知 payload 或 adapter 的 message.get），TaskRecord 增加 output 摘要，明确 wait 的语义。</p>
+    <p><span class="lbl">被攻击</span>state、product、security 指出 context 能读消息，“没有读路径”不成立。</p>
+    <p><span class="lbl">防守结果</span>收窄为“投影视图不是稳定历史，缺 output 持久化与等待语义”。</p>
+    
+  </div>
+</details>
+<details class="finding sev-minor" id="H3">
+  <summary>
+    <span class="fid">H3</span>
+    <span class="chip sev-minor">次要</span>
+    <span class="ftitle">§31 伪代码用了插件拿不到的方法名</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>§14.6 与 §31.1 写 session.active.has 与 job.get，二者不在插件 SessionDomain 的 Pick 里；可用的信号是 Session.Info.outcome 与 time.busy/idle。</p>
+    <p><span class="lbl">证据</span>§14.6、§31.1、§31.2；宿主 packages/schema/src/session.ts。</p>
+    <p><span class="lbl">后果</span>Part III 的正式规格无法按字面实现，恢复可能被误以为只能退化。</p>
+    <p><span class="lbl">最小修复</span>把对账判据改成 outcome 加 time.busy/idle；job.get 标为需要 adapter 或 fork；与 S5 的 boot epoch 一起做。</p>
+    <p><span class="lbl">被攻击</span>state、product、security 指出 outcome 加时间窗足以对账，问题是方法名。</p>
+    <p><span class="lbl">防守结果</span>降为文档缺陷，保留 epoch 缺失这一点。</p>
+    
+  </div>
+</details>
+<details class="finding sev-major" id="H4">
+  <summary>
+    <span class="fid">H4</span>
+    <span class="chip sev-major">重要</span>
+    <span class="ftitle">boulder 与宿主 goal 没有仲裁规则</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>宿主 2.4.2 已注册 goal 命令与 experimental.idle 续跑；§35.1 把 /goal 与 /stop-continuation 混进插件命令表，却没有写 boulder 与宿主 goal 的归属与仲裁。</p>
+    <p><span class="lbl">证据</span>§35.1、§38.5、§51；宿主 packages/core/src/plugin/goal.ts 的命令注册与 idle hook。</p>
+    <p><span class="lbl">后果</span>用户同时 /goal 与 /execute 时两条状态机都会对同一 session 的 idle 注入；/goal 的归属不确定。</p>
+    <p><span class="lbl">最小修复</span>命令表加来源列；明确复用宿主 goal 或停用；写清 boulder 与 goal 的 idle 仲裁与 /stop-continuation 的作用范围。</p>
+    <p><span class="lbl">被攻击</span>security、delivery 指出本文没有 Goal 实体，双跑不是必然。</p>
+    <p><span class="lbl">防守结果</span>收窄为命令归属与仲裁规则缺失。</p>
+    
+  </div>
+</details>
+<details class="finding sev-major" id="H5">
+  <summary>
+    <span class="fid">H5</span>
+    <span class="chip sev-major">重要</span>
+    <span class="ftitle">两套 plan 实现并存，接管方式未写</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>§13.1 只写隐藏内置 plan；内置 plan 是 primary agent，用 agent.transform 注册 edit deny 与 session.agent.selected 提醒。按 metadata 判定的 plan 模式与按 agent 身份判定的内置 plan 会并存，A-01 无法判定。</p>
+    <p><span class="lbl">证据</span>§13.1、§14.2、§36.2、§50 A-01；宿主 packages/core/src/plugin/plan.ts。</p>
+    <p><span class="lbl">后果</span>用户切到内置 plan 时进入另一套只读模式；隐藏是否真的能阻止按名选中，2.4.2 未验证。</p>
+    <p><span class="lbl">最小修复</span>写清是 editor.remove 还是接管内置 plan 的 transform 与 session.agent.selected；Phase 0 增加“plan agent 不可被选中或切换”的断言。</p>
+    <p><span class="lbl">被攻击</span>product 指出“隐藏无效”越过 2.2.7 证据。</p>
+    <p><span class="lbl">防守结果</span>收窄为“两套实现并存，接管方式未写”。</p>
+    
+  </div>
+</details>
+<details class="finding sev-major" id="H7">
+  <summary>
+    <span class="fid">H7</span>
+    <span class="chip sev-major">重要</span>
+    <span class="ftitle">子会话继承父模式，execute 下只读 agent 可能变宽</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>session.create 默认 permissions 为 input.permissions ?? parent.permissions，metadata 也继承。§39.1 的 spawn 只传 parentID/agent/model，没有传 metadata 与 permissions；execute 模式下 spawn 的只读 reviewer 会继承父会话的宽松规则，子会话 context hook 还会读到父 omo.mode。</p>
+    <p><span class="lbl">证据</span>§27.1、§36.1、§39.1；宿主 packages/core/src/session.ts 的 create 与 session-metadata 继承注释。</p>
+    <p><span class="lbl">后果</span>plan 模式下继承是安全属性；execute 模式下只读 agent 可能拿到写权限；子会话注入错误的模式指令。</p>
+    <p><span class="lbl">最小修复</span>spawn 显式传 metadata（含 omo.role=child）与 permissions（父模式、agent、category 的交集）；§36 不变量写明“模式只对 root session 生效”。</p>
+    <p><span class="lbl">被攻击</span>security 指出 plan 模式继承是安全属性，不是越权。</p>
+    <p><span class="lbl">防守结果</span>改为反方向风险：execute 模式只读 agent 继承宽松规则，子会话读父模式。</p>
+    
+  </div>
+</details>
+      <div class="dim-head"><span class="n">03</span><h3>状态与存储</h3></div>
+      
+<details class="finding sev-major" id="S2">
+  <summary>
+    <span class="fid">S2</span>
+    <span class="chip sev-major">重要</span>
+    <span class="ftitle">状态权威矩阵与实际写入者不符</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>TaskRecord.status 的 7 个值里有 4 个（waiting、succeeded、lost、cancelled）由插件写，§29.1 却把整个 status 判给宿主；NotificationBridge、Recovery、main 三个写者没有 expectedStatus 与事件序。宿主去重键是 childSessionID 加 startedAt，按代际而非按判定去重。</p>
+    <p><span class="lbl">证据</span>§15.2、§29.1、§31.2、§39.3；宿主 packages/core/src/session/subagent-job.ts。</p>
+    <p><span class="lbl">后果</span>main 判定后到达的新代通知不会被去重；迟到的转换可能覆盖最终值；E_TASK_STATE 没有判定依据。</p>
+    <p><span class="lbl">最小修复</span>TaskStore 单写者，其他组件提交带 expectedStatus 与事件序的转换；明确 liveness 与 verdict 两个权威轴；写清桥只能写哪些转换。</p>
+    <p><span class="lbl">被攻击</span>host、security 指出 failed 是终态，“迟到通知改回 running”不成立。</p>
+    <p><span class="lbl">防守结果</span>撤回该句；收窄为权威矩阵不符与转换所有权缺失。</p>
+    
+  </div>
+</details>
+<details class="finding sev-major" id="S3">
+  <summary>
+    <span class="fid">S3</span>
+    <span class="chip sev-major">重要</span>
+    <span class="ftitle">孤儿子会话没有反向扫描</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>spawn 在 session.create 后才写 childSessionID，崩溃落在这中间会留下一个正在跑的子会话；§31.1 只遍历 TaskRecord，没有按父会话反查子会话的路径。</p>
+    <p><span class="lbl">证据</span>§14.6、§20.2、§31.1、§39.1。</p>
+    <p><span class="lbl">后果</span>那个子会话继续写工作区，却不受记录、取消或清理约束；不重启的进程内失败会让重试拿到 queued 记录。</p>
+    <p><span class="lbl">最小修复</span>先落 spawn intent 加 spawnToken 再 create；恢复按父会话枚举子会话；记录写失败用子会话 metadata 回填同一 token。</p>
+    <p><span class="lbl">被攻击</span>host 指出 clientRequestID 永远返回 queued 不成立，§31.1 会扫 queued。</p>
+    <p><span class="lbl">防守结果</span>撤回该句；保留孤儿子会话与进程内失败两个窗口。</p>
+    
+  </div>
+</details>
+<details class="finding sev-major" id="S4">
+  <summary>
+    <span class="fid">S4</span>
+    <span class="chip sev-major">重要</span>
+    <span class="ftitle">cancel 与 stop-continuation 没有持久状态</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>§36.4 的 /cancel 只退模式、保留 boulder，§38.5 只看 boulder.status 是否 active；§38.5 完全不检查 mode。main 模式下的任意一次 idle 都会注入续跑，不需要先 /cancel。</p>
+    <p><span class="lbl">证据</span>§15.3、§35.1、§36.4、§38.5。</p>
+    <p><span class="lbl">后果</span>用户取消后仍会被下一次 idle 拉回；/stop-continuation 只生效到下一个 idle；已 spawn 的子任务不被 interrupt。</p>
+    <p><span class="lbl">最小修复</span>boulder 增加 pausedReason 并在命令里原子写；续跑校验触发会话与 mode；/cancel 定义运行中子任务的处理。</p>
+    
+    
+    
+  </div>
+</details>
+<details class="finding sev-major" id="S5">
+  <summary>
+    <span class="fid">S5</span>
+    <span class="chip sev-major">重要</span>
+    <span class="ftitle">boulder 缺 boot epoch，重启自动续跑</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>Boulder 没有进程标识或 boot epoch，§31.1 的恢复只扫 TaskRecord 不看 boulder，崩溃重启后 boulder 仍是 active，下一个 idle 就自动续跑。</p>
+    <p><span class="lbl">证据</span>§27.6、§31.1、§38.1、§38.5；宿主 goal 插件的 processBoot 是现成对照。</p>
+    <p><span class="lbl">后果</span>重启后无需用户同意就恢复写入，而它要续跑的 item 对应任务可能已 lost，worktree 可能已清理。</p>
+    <p><span class="lbl">最小修复</span>Boulder 增加 boot/hostEpoch，启动比较后统一置 paused（server_restarted）；恢复扫描扩展为 TaskRecord、boulder、worktree。</p>
+    
+    
+    
+  </div>
+</details>
+<details class="finding sev-major" id="S6">
+  <summary>
+    <span class="fid">S6</span>
+    <span class="chip sev-major">重要</span>
+    <span class="ftitle">mode 按会话，boulder 是项目级单文件</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>§25 声明每个 Plan 对应一个 Boulder，§28.1 却把 boulder 固定为无 slug 的 .omo/boulder.json；mode 在 per-session metadata。两个会话同时 execute 会写同一个文件。</p>
+    <p><span class="lbl">证据</span>§20.1、§25、§28.1、§29.3、§29.4、§36.1。</p>
+    <p><span class="lbl">后果</span>会话 B 的一次原子写会整体替换 boulder，A 的 planPath、planHash、currentItemID 全丢。</p>
+    <p><span class="lbl">最小修复</span>路径改为 .omo/boulders/&lt;plan-slug&gt;.json；进程内按 plan-slug 串行，跨进程用锁；第二个会话打开同一计划报 E_BOULDER_OWNED。</p>
+    
+    
+    
+  </div>
+</details>
+<details class="finding sev-major" id="S7">
+  <summary>
+    <span class="fid">S7</span>
+    <span class="chip sev-major">重要</span>
+    <span class="ftitle">保留期与引用 veto 导致容量无界</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>artifact 保留期与“不删仍被 ledger 引用”的 veto 互斥；veto 优先，所以被 PASS 引用的 artifact 永不过期，storage.maxArtifactBytes 没有回收路径。artifact 默认 gitignore，ledger 建议提交，仓库里的 PASS 不可重放。</p>
+    <p><span class="lbl">证据</span>§21.3、§28.1、§30、§33.3。</p>
+    <p><span class="lbl">后果</span>配额打满只能人工介入；外部评审无法从仓库复现 PASS。</p>
+    <p><span class="lbl">最小修复</span>artifact 分可提交摘要与可清理原始输出；被引用 artifact 按 retention 加 pin 计算；删除写 artifactExpiredAt 与 sha256。</p>
+    <p><span class="lbl">被攻击</span>product、security 指出“悬空路径”不成立，veto 优先。</p>
+    <p><span class="lbl">防守结果</span>收窄为容量无界与可复现性问题。</p>
+    
+  </div>
+</details>
+<details class="finding sev-minor" id="S8">
+  <summary>
+    <span class="fid">S8</span>
+    <span class="chip sev-minor">次要</span>
+    <span class="ftitle">ledger 不是 attempt 序列，gate 看不到失败史</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>§38.3 每个计划项一条 LedgerEntry，路径是 &lt;item&gt;.json；TaskRecord.evidence 是 0..1；attempt 只是计数，不是历史。gate 只读 ledger，所以看不到失败 attempt。</p>
+    <p><span class="lbl">证据</span>§27.2、§27.8、§28.1、§38.3。</p>
+    <p><span class="lbl">后果</span>一个 item 先 FAIL 再 PASS 后，gate 只看到最后的 PASS；失败 TaskRecord 30 天后删除，交付物只剩 PASS。</p>
+    <p><span class="lbl">最小修复</span>ledger 按 (planItemID, attempt) 追加，最终 verdict 由折叠得出；TaskRecord.evidence 改成 evidenceIDs；删除用 tombstone。</p>
+    <p><span class="lbl">被攻击</span>security 指出每次重试可以是新 TaskRecord，失败证据不会消失。</p>
+    <p><span class="lbl">防守结果</span>收窄为 gate 与交付物看不到失败史。</p>
+    
+  </div>
+</details>
+      <div class="dim-head"><span class="n">04</span><h3>安全边界</h3></div>
+      
+<details class="finding sev-major" id="X4">
+  <summary>
+    <span class="fid">X4</span>
+    <span class="chip sev-major">重要</span>
+    <span class="ftitle">批准事实仍由模型写</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>§14.3 的 assertApproved 存在，但批准状态写在 main 可改的计划 frontmatter；没有 /approve 命令；§15.4/§37.3 的 assertSpawnable 与 §14.3 的 assertApproved 是两个函数，规范没有统一。</p>
+    <p><span class="lbl">证据</span>§14.3、§15.4、§27.4、§35.1、§37.3。</p>
+    <p><span class="lbl">后果</span>模型被仓库内容注入后可以自己填 approvedAt；批准没有命令层权威。</p>
+    <p><span class="lbl">最小修复</span>增加 /approve，记录 approvedHash 与 approver 到 session metadata；/execute 只认这条记录；统一两个 gate 函数的语义。</p>
+    <p><span class="lbl">被攻击</span>host、state、product、delivery 指出 assertApproved 存在，“根本没有 /execute 判定”不成立。</p>
+    <p><span class="lbl">防守结果</span>撤回该句；收窄为批准事实由模型写、两个 gate 函数不统一。</p>
+    
+  </div>
+</details>
+<details class="finding sev-major" id="X5">
+  <summary>
+    <span class="fid">X5</span>
+    <span class="chip sev-major">重要</span>
+    <span class="ftitle">action 词表缺 read、MCP、browser 与工具名</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>PermissionRule.action 只有 8 个值，§43.4 又会拒绝未知 action；无法按名字约束 MCP、browser、python/js 工具；plan 模式只下发 edit 与 shell，其余工具面没有收窄。</p>
+    <p><span class="lbl">证据</span>§17.1、§36.2、§41.4、§43.4；宿主 permission 的 action 是普通 String。</p>
+    <p><span class="lbl">后果</span>plan 模式里用 Python 内核写文件、用 browser 提交表单、或调用会写外部系统的 MCP，都不经过 shell 守卫。</p>
+    <p><span class="lbl">最小修复</span>枚举补 read 与工具名，保留 * 加 resource；逻辑词到宿主键列映射表；plan 模式用工具白名单。</p>
+    <p><span class="lbl">被攻击</span>host、state、security 指出 * 加 resource 已能挡 .env，不能把 action 整体换成工具名。</p>
+    <p><span class="lbl">防守结果</span>撤回具体反例；保留缺口是 MCP/browser/python 工具名与 §43.4 的校验。</p>
+    
+  </div>
+</details>
+<details class="finding sev-major" id="X6">
+  <summary>
+    <span class="fid">X6</span>
+    <span class="chip sev-major">重要</span>
+    <span class="ftitle">子会话继承是整包复制，不能按角色收窄</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>session.create 默认继承父 permissions；plan 模式下 qa-executor 会继承 plan 的 deny，不会越权。真正的缺口是继承为整体复制而非按子角色求交，§39.1 没有显式传 permissions，execute 模式下只读子 agent 会继承父会话的宽松规则；qa-executor 的 approved-plan 豁免仍在。</p>
+    <p><span class="lbl">证据</span>§19.4、§36.5、§39.1、§41.1；宿主 packages/core/src/session.ts。</p>
+    <p><span class="lbl">后果</span>execute 模式下 explore 或 gate-reviewer 可能拿到写权限；qa-executor 在 draft plan 下仍可运行。</p>
+    <p><span class="lbl">最小修复</span>spawn 显式传 permissions 为父模式、agent、category 的交集；qa-executor 不再豁免 approved plan，或把 shell 限制为只读。</p>
+    <p><span class="lbl">被攻击</span>host、state、delivery 指出 plan 模式下子会话继承 deny，越权场景不成立。</p>
+    <p><span class="lbl">防守结果</span>改为 execute 模式只读 agent 继承宽松规则，保留 qa 豁免。</p>
+    
+  </div>
+</details>
+<details class="finding sev-major" id="X7">
+  <summary>
+    <span class="fid">X7</span>
+    <span class="chip sev-major">重要</span>
+    <span class="ftitle">gate-reviewer 缺受限重放通道</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>§38.6 要求 gate 复现成功声明，§41.1 给 gate 只读 shell，§41.2 只把 verificationCommands 给 main/executor；gate 没有执行测试的权限，只能转述 qa 的 artifact。</p>
+    <p><span class="lbl">证据</span>§19.3、§38.4、§38.6、§41.1、§41.2。</p>
+    <p><span class="lbl">后果</span>最终门无法独立验证；门 4 的对抗 QA 提供了独立证据，但不能替代 gate 的复现职责。</p>
+    <p><span class="lbl">最小修复</span>给 gate 受限重放通道：文件只读、artifact 目录可写、shell 仅允许 ledger 记录过的验证命令 argv，在独立 worktree 执行。</p>
+    <p><span class="lbl">被攻击</span>state 指出门 4 有 qa 独立证据，gate 不是唯一控制。</p>
+    <p><span class="lbl">防守结果</span>收窄为 gate 缺受限重放，不是五道门整体失效。</p>
+    
+  </div>
+</details>
+<details class="finding sev-major" id="X8">
+  <summary>
+    <span class="fid">X8</span>
+    <span class="chip sev-major">重要</span>
+    <span class="ftitle">恢复与未提交 worktree 冲突</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>§14.6 对 lost 任务直接 cleanup worktree，§31.3 又承诺不自动删除有未提交改动的 worktree；两句话无条件对撞。</p>
+    <p><span class="lbl">证据</span>§14.6、§31.3。</p>
+    <p><span class="lbl">后果</span>崩溃恢复可能删掉用户未提交的修复；TaskRecord 与 TaskEvent 7 天后丢失 prompt digest、模型与状态历史。</p>
+    <p><span class="lbl">最小修复</span>lost 任务先落 git status 与 diff artifact，worktree 保留到用户确认；被 ledger 引用的历史记录不随 TTL 删除。</p>
+    <p><span class="lbl">被攻击</span>host、state、delivery 指出 ledger 内嵌 Evidence，“只剩 artifact 路径”不成立。</p>
+    <p><span class="lbl">防守结果</span>保留 worktree 冲突；审计损失收窄为 prompt digest 与状态历史。</p>
+    
+  </div>
+</details>
+      <div class="dim-head"><span class="n">05</span><h3>交付与验收</h3></div>
+      
+<details class="finding sev-major" id="D3">
+  <summary>
+    <span class="fid">D3</span>
+    <span class="chip sev-major">重要</span>
+    <span class="ftitle">验收矩阵阶段列无法由文档自身推出</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>§8 图例写 P1=Phase 2，§50 却把 P1 当阶段列；A-06/A-13/A-21 按图例读与 §10.1/FR-12/FR-14 冲突，按阶段列读又与图例自相矛盾；A-15 标 P2 而 worktree 属 Phase 2，A-18..A-20 的 P3 不存在。</p>
+    <p><span class="lbl">证据</span>§8、§10.1、§50 A-06、A-13、A-15、A-18..A-21。</p>
+    <p><span class="lbl">后果</span>同一 gate 评审可以得出两套结论，矩阵无法筛出本阶段必须全绿的集合。</p>
+    <p><span class="lbl">最小修复</span>先修图例，再由 FR 与 §48.2 单向推导阶段列；每行补 FR 编号与 §46.2 场景。</p>
+    <p><span class="lbl">被攻击</span>product、host、security 对“5 行全冲突”有不同读法。</p>
+    <p><span class="lbl">防守结果</span>保留“两种读法都冲突”，A-13 在任一读法下都冲突。</p>
+    
+  </div>
+</details>
+<details class="finding sev-major" id="D4">
+  <summary>
+    <span class="fid">D4</span>
+    <span class="chip sev-major">重要</span>
+    <span class="ftitle">E5 顺序与 Router 孤儿 Epic</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>E5 权限与证据排在 E2/E3/E4 之后，但 E2/E3 的退出标准已要求权限；A-03/A-04 是 P0 用例；FR-8 的 Router/Category 没有 Epic；§13.4 禁止 task 依赖 plan，§39.1 又要求 approved plan 检查。</p>
+    <p><span class="lbl">证据</span>§13.4、§36.5、§39.1、§48.1、§48.3、§50 A-03/A-04。</p>
+    <p><span class="lbl">后果</span>E2/E3/E4 会在没有权限层与 category 解析时被验收通过，E5 一到返工前三层。</p>
+    <p><span class="lbl">最小修复</span>权限与证据下沉为 E1 的横切子项；Router 单列 Epic 并前置；§13.4 改成 task 通过只读接口查 plan gate。</p>
+    <p><span class="lbl">被攻击</span>host、security 指出 FR-15 有 E2 承接，E5 是完成依赖。</p>
+    <p><span class="lbl">防守结果</span>撤回 FR-15；保留 E5 顺序与 P0 用例、FR-8 孤儿、task/plan 依赖三条。</p>
+    
+  </div>
+</details>
+<details class="finding sev-major" id="D5">
+  <summary>
+    <span class="fid">D5</span>
+    <span class="chip sev-major">重要</span>
+    <span class="ftitle">没有 owner、估算与统一决策台账</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>Epic、阶段、风险都没有 owner 与工期；开放问题在评审说明、§11.3、§51 三处登记且内容不同；§52 决策表没有 owner、日期、备选、失效条件；main.model 默认派给 Phase 0 但没有对应工作项。</p>
+    <p><span class="lbl">证据</span>§11.3、§47.2、§48.1、§51、§52。</p>
+    <p><span class="lbl">后果</span>worktree 与 main 模型两个会改依赖顺序的问题无法冻结，Phase 1 范围不可信。</p>
+    <p><span class="lbl">最小修复</span>收敛为一份决策台账（id/owner/日期/备选/状态/失效条件）与一份开放问题清单；先关闭 worktree 与 main 模型。</p>
+    
+    
+    
+  </div>
+</details>
+<details class="finding sev-major" id="D6">
+  <summary>
+    <span class="fid">D6</span>
+    <span class="chip sev-major">重要</span>
+    <span class="ftitle">Parity 没有 oracle，矩阵权威冲突</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>§46.3 的 parity 夹具只写“对照、记录差异”，没有对照版本、差异白名单与阈值，FR-20 的一天内定位不可判定；§17.5 与 §54 把同一份 parity-matrix 既当非权威又当验收依据，矩阵的 execute 还是 phase 2、owner 是 todo-runner 加 executor，与 2A 相反。</p>
+    <p><span class="lbl">证据</span>§17.5、§46.3、§54、parity-matrix.json 的 workflows。</p>
+    <p><span class="lbl">后果</span>维护者无法验收 parity；评审按 §54 会读到与设计相反的排期。</p>
+    <p><span class="lbl">最小修复</span>定义 parity oracle（固定 Native 版本、行为快照、差异白名单、允许差异上限）；矩阵出 errata 或降为历史参考。</p>
+    <p><span class="lbl">被攻击</span>host、state、product、security 指出 A-07 可用 Fake provider 断言，不需要真实模型。</p>
+    <p><span class="lbl">防守结果</span>撤回 A-07 那半；保留 parity oracle 与矩阵权威冲突。</p>
+    
+  </div>
+</details>
+<details class="finding sev-minor" id="D8">
+  <summary>
+    <span class="fid">D8</span>
+    <span class="chip sev-minor">次要</span>
+    <span class="ftitle">验证命令有要求、无强制，性能预算无测量项</span>
+  </summary>
+  <div class="fbody">
+    <p><span class="lbl">判断</span>§41.2 要求 Phase 1 验收至少配置一条 test/typecheck，但空数组不返回 E_CONFIG，只静默降级为只读；§48.2 没有引用这条前置条件，也没有 A 行。0 权限绕过在矩阵里只有 A-12 一条 deny 用例；§9.1 说 Phase 0 校准性能预算，§47.3 没有测量工作项。</p>
+    <p><span class="lbl">证据</span>§9.1、§10.2、§41.2、§46.1、§47.3、§48.2、§50 A-12。</p>
+    <p><span class="lbl">后果</span>新项目首次 /execute 的第二道门可能没有命令可跑；0 绕过与性能预算无法验收。</p>
+    <p><span class="lbl">最小修复</span>把 §41.2 的前置写成 E_CONFIG；§48.2 引用；补可数攻击清单与 Phase 0 性能测量项。</p>
+    <p><span class="lbl">被攻击</span>host、state、product、security 指出 §41.2 已写要求，“依赖空 allowlist”不成立。</p>
+    <p><span class="lbl">防守结果</span>收窄为“有要求、无强制”，并保留性能测量缺口。</p>
+    
+  </div>
+</details>
+  </section>
+
+  <section id="holds">
+    <h2>站得住的部分</h2>
+    <p>评审不是只挑错。以下判断经受住了攻击，应当保留，不要在修订时一并推翻。</p>
+    <div class="two-col">
+      <div class="panel"><h3>Native-first 与一个 main</h3><p>入口收敛、plan 作为 main 的模式、执行走 2A，这三件事没有被推翻。它们解决的是四个 primary 的模式歧义，方向正确。</p></div><div class="panel"><h3>宿主能力矩阵的方法</h3><p>先把 V2 2.4.2 的插件加载、权限、子会话、idle 续跑列成矩阵，再做设计，这是这份文档最扎实的部分。</p></div><div class="panel"><h3>权限、证据、计划门三条支柱</h3><p>权限硬边界、PASS 必须有 artifact、未批准不能执行，抓住了 Native 的核心纪律。</p></div><div class="panel"><h3>文档结构</h3><p>PRD、架构、数据与存储、详细设计、验收矩阵五段式，达到了团队评审和外部读者理解项目所需的完整度。</p></div><div class="panel"><h3>Category 与 agent 的组合规则</h3><p>角色、工具面、生命周期由 agent 决定，模型链、变体、prompt 增量由 category 决定，边界清楚。</p></div><div class="panel"><h3>分阶段激活</h3><p>Phase 1 只放核心角色，Phase 2 加评审与 QA，Phase 3 加 team/DAG/memory，方向合理。</p></div>
+    </div>
+  </section>
+
+  <section id="conceded">
+    <h2>被驳倒的指控</h2>
+    <p>这些条目在第二轮被攻击、第三轮被原提出者认输或修正，因此不进入阻断项。保留它们是为了说明评审边界，避免下一轮重复争论。</p>
+    <div class="panel">
+      <ul>
+        <li><strong>H2 task_output 完全没有读路径</strong>：撤回。SessionDomain 含 context，SessionContext 带 messages；真正缺的是持久化 output 与等待语义。</li><li><strong>X6 plan 模式 spawn qa-executor 拿到完整 shell</strong>：撤回。子会话默认继承父 permissions，plan 模式下继承的是 deny；风险在 execute 模式只读 agent 继承宽松规则。</li><li><strong>X4 §15.4 的 gate 根本不检查 /execute</strong>：撤回。§14.3 有 assertApproved；缺陷是没有 /approve，批准事实仍由模型写。</li><li><strong>S2 迟到的通知可以把 failed 改回 running</strong>：撤回。failed 是终态；真实缺口是新代通知不被去重与转换所有权未定义。</li><li><strong>S7/S8 ledger 会悬空，失败证据不可能保留</strong>：撤回。ledger 内嵌 Evidence，Failed Task 保留 30 天；真实缺口是 attempt 序列与容量无界。</li><li><strong>P1 P0/P1/P2 一名三义</strong>：收窄。P0-1..P0-9 是工作项命名空间；真实碰撞是 §50 的阶段列与图例。</li><li><strong>P2 三个阶段没有唯一能力差</strong>：收窄。Phase 2 的 worktree、门 3/4、review/gate 是新增；只有 Phase 0 验收重叠与恢复双计。</li><li><strong>P5 quick 可以绕过 plan gate</strong>：收窄。更准确是 quick 没有定义触发者与阈值，例外不可审查。</li><li><strong>P6/H4 两个 idle hook 必然双跑</strong>：撤回。本文没有 Goal 实体与第二个 hook；真实问题是命令表归属与仲裁规则。</li><li><strong>D2 Go 可以被内置 subagent 绕开</strong>：收窄。包装内置 subagent 是合法路径；Go 判据没有要求后台回执由插件 task 发起。</li><li><strong>D6 A-07 只能靠真实模型验收</strong>：撤回。Router.resolve 是纯函数，Fake provider 加日志可断言；parity oracle 仍缺。</li><li><strong>D8 第二道门依赖默认空 allowlist</strong>：收窄。§41.2 已要求至少一条验证命令；缺口是有要求、无强制。</li><li><strong>D1 三天做不出 walking skeleton</strong>：撤回工期判断。保留：九项中至少五项 pre-design 自认未跑，P0-8 与 A-11 冲突。</li><li><strong>P4 worktree 与 todo-runner 的三态打脸</strong>：撤回。worktree 归属已定，todo-runner 是条件回退；两个小结论并入 D5。</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="actions">
+    <h2>修订清单</h2>
+    <p>按“什么时候必须做完”排序。P0 是进入 Phase 1 实现前的门槛；P1 是 Phase 1 退出前的门槛；P2 是提交团队评审前的整理项。</p>
+    <div class="actions">
+      <div class="action"><div class="pri">P0</div><div><div class="atitle">锁定 task 完成与输出契约</div><div class="adone">完成口径：2.4.2 实机 fixture 证明父会话收到后台回执；TaskRecord 有 output 摘要；P0-4 以回执为 PASS。 · 负责人：宿主适配</div></div></div><div class="action"><div class="pri">P0</div><div><div class="atitle">重写批准与哈希</div><div class="adone">完成口径：planHash 不因进度写回变化；/approve 记录在模型不可写处；/execute 只认这条记录；boulder 只由命令层写。 · 负责人：状态与存储</div></div></div><div class="action"><div class="pri">P0</div><div><div class="atitle">给执行状态定唯一作者</div><div class="adone">完成口径：TaskStore 单写者带 expectedStatus；spawn intent 先落盘；boulder per-plan 加租约加 boot epoch；失败/中断触发续跑有测试。 · 负责人：运行时</div></div></div><div class="action"><div class="pri">P0</div><div><div class="atitle">把权限边界改成参数级与角色级</div><div class="adone">完成口径：find/git/rg 绕过用例全部被拒；项目配置只收窄；action 词表补 read 与工具名；子会话权限取交集；gate 有受限重放。 · 负责人：安全</div></div></div><div class="action"><div class="pri">P0</div><div><div class="atitle">重做 Phase 门禁与验收矩阵</div><div class="adone">完成口径：阶段列由 FR 单向推导；Phase 0 只留宿主机制证据；§46.2/§46.3 挂到 E5；Router 有 Epic；§41.2 前置有 E_CONFIG。 · 负责人：交付</div></div></div><div class="action"><div class="pri">P0</div><div><div class="atitle">修证据链与 worktree 清理</div><div class="adone">完成口径：ledger 按 attempt 追加；artifact 有摘要与过期字段；lost 任务保留未提交 worktree；被引用历史不随 TTL 删除。 · 负责人：状态与存储</div></div></div><div class="action"><div class="pri">P1</div><div><div class="atitle">处理 goal 与 plan 的宿主重叠</div><div class="adone">完成口径：命令表加来源列；/goal 的宿主/插件归属写清；内置 plan 的接管方式写清；A-01 可判定。 · 负责人：产品与宿主</div></div></div><div class="action"><div class="pri">P1</div><div><div class="atitle">补 gate 的独立验证</div><div class="adone">完成口径：gate 能重放 ledger 记录过的验证命令 argv，并在独立 worktree 执行。 · 负责人：安全</div></div></div><div class="action"><div class="pri">P1</div><div><div class="atitle">补 Router Epic 与依赖规则</div><div class="adone">完成口径：Router/Prompt 有 Epic；§13.4 改成 task 通过只读接口查 plan gate；E2/E3 的 P0 权限用例有归属。 · 负责人：交付</div></div></div><div class="action"><div class="pri">P1</div><div><div class="atitle">统一错误码、标签与 parity</div><div class="adone">完成口径：§20.3 与 §45 一一映射；FR 优先级与阶段标签分离；parity oracle 有版本、白名单、阈值。 · 负责人：设计作者</div></div></div><div class="action"><div class="pri">P2</div><div><div class="atitle">补 owner、估算与决策台账</div><div class="adone">完成口径：每个 Epic 有 owner 与工期；决策表有日期、备选、失效条件；开放问题收敛成一份。 · 负责人：设计作者</div></div></div><div class="action"><div class="pri">P2</div><div><div class="atitle">修文档排版与配套清单</div><div class="adone">完成口径：§19.4 回到 §19 之后；§40.2 采样参数行回到表内；parity-matrix 出 errata。 · 负责人：设计作者</div></div></div>
+    </div>
+  </section>
+
+  <section id="questions">
+    <h2>仍需拍板的问题</h2>
+    <p>这些不是评审能替作者决定的问题，而是需要 owner 明确取舍的决策点。每条给出选项和评审建议。</p>
+    <div class="q"><div class="qt">task 工具保留自定义接口，还是直接复用内置 subagent？</div><div class="qo">选项：A. 保留 task，包装内置 subagent；B. 直接暴露 subagent，category 只做模型解析；C. fork 宿主补公开 task API。</div><div class="qr">评审建议：先用 Phase 0 证明 A 是否可行；如果 A 需要依赖 internal Job，选 B，把 category 放到 hook 层，避免为了接口漂亮而 fork。</div></div><div class="q"><div class="qt">boulder 是每计划一个文件，还是每项目一个文件？</div><div class="qo">选项：A. 每计划一个文件加锁；B. 项目单文件加全局锁；C. 继续单文件但只允许一个 execute。</div><div class="qr">评审建议：选 A。boulder 与 plan 一一对应，跨会话打开同一计划应报 E_BOULDER_OWNED，而不是覆盖。</div></div><div class="q"><div class="qt">项目级 .omo/omo-v2.jsonc 是否允许改安全字段？</div><div class="qo">选项：A. 只允许收窄；B. 允许覆盖但首次确认；C. 完全禁止项目配置。</div><div class="qr">评审建议：选 A。权限、allowlist、approval、模型端点只从用户级配置读取；项目配置只做收窄与非安全字段。</div></div><div class="q"><div class="qt">Phase 1 是否提前包含 worktree？</div><div class="qo">选项：A. 保持 Phase 2；B. Phase 1 只做最小 worktree；C. Phase 0 验证后决定。</div><div class="qr">评审建议：保持 A。Phase 1 的写任务串行是明确的设计选择，提前引入 worktree 会把并发与清理问题带进 walking skeleton。</div></div><div class="q"><div class="qt">是否发布 npm？</div><div class="qo">选项：A. Phase 1 不发布；B. Phase 1 发 beta；C. 只做本地路径。</div><div class="qr">评审建议：Phase 1 先回答；如果不发布，External User 与 E7 退出标准要改写，不能用一个本地路径冒充 30 分钟安装。</div></div><div class="q"><div class="qt">是否复用内置 goal？</div><div class="qo">选项：A. 复用并把 boulder 挂在 goal 状态上；B. 停用内置 goal；C. 两者并存但写仲裁。</div><div class="qr">评审建议：选 A 或 B。不要 C。boulder 是计划执行状态，goal 是目标循环；两者共用一个 idle 仲裁者，避免双续跑。</div></div>
+  </section>
+
+  <section id="meeting">
+    <h2>会议记录</h2>
+    <p>五位评审员各自独立读完整份设计，第一轮只出发现；第二轮互相攻击；第三轮只对自己的发现做防守、修正或认输。Lead 只做过滤和收敛，不替代评审员下判断。</p>
+    <table class="roster">
+      <thead><tr><th>评审员</th><th>维度</th><th>路由</th><th>实际模型</th></tr></thead>
+      <tbody>
+        <tr><td data-label="评审员">product-scope</td><td data-label="维度">产品范围与 PRD</td><td data-label="路由">unspecified-low</td><td data-label="模型">DeepSeek V4.1 Flash / medium</td></tr><tr><td data-label="评审员">host-evidence</td><td data-label="维度">宿主事实与 API</td><td data-label="路由">deep-low</td><td data-label="模型">DeepSeek V4.1 Flash / medium</td></tr><tr><td data-label="评审员">state-storage</td><td data-label="维度">状态、存储与恢复</td><td data-label="路由">unspecified-high</td><td data-label="模型">DeepSeek V4.1 Flash / medium</td></tr><tr><td data-label="评审员">security-boundary</td><td data-label="维度">权限与安全边界</td><td data-label="路由">ultrabrain</td><td data-label="模型">DeepSeek V4.1 Flash / max</td></tr><tr><td data-label="评审员">delivery-verification</td><td data-label="维度">交付、验收与测试</td><td data-label="路由">artistry</td><td data-label="模型">DeepSeek V4.1 Flash / high</td></tr>
+      </tbody>
+    </table>
+    <div class="prov">
+      <span>轮次：3</span>
+      <span>评审员：5</span>
+      <span>独立发现：40</span>
+      <span>阻断/高风险：6</span>
+      <span>登记发现：29</span>
+      <span>驳回/合并：14</span>
+    </div>
+    <p class="note">证据口径：设计条款用 <code>§x.y</code> 和 Markdown 行号引用；宿主能力以预设计里的 V2 2.4.2 矩阵为主，本地 2.2.7 源码只用于识别版本敏感契约。凡不能落到 2.4.2 实机或源码证据的，报告中标记为“未验证”，并进入 Phase 0 检查项。</p>
+  </section>
+</main>
+<footer>
+  <p>OpenCode V2 插件 1.0 设计评审结论 · 2026-11-29 · 由五维对抗评审会生成。报告结论只对本次评审对象和所列证据负责。</p>
+</footer>
+</div>
+</body>
+</html>

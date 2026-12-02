@@ -1,0 +1,363 @@
+{
+  "native": [
+    {
+      "name": "ultrawork",
+      "note": "关键字触发的深度工作模式",
+      "source": "omo-senpi",
+      "host": "Native"
+    },
+    {
+      "name": "ulw-plan",
+      "note": "计划工作流，plan gate",
+      "source": "omo-senpi",
+      "host": "Native"
+    },
+    {
+      "name": "ulw-execute",
+      "note": "按计划执行，boulder 和验证门",
+      "source": "omo-senpi",
+      "host": "Native"
+    },
+    {
+      "name": "ulw-loop",
+      "note": "单目标循环，goals 和 ledger",
+      "source": "omo-senpi",
+      "host": "Native"
+    },
+    {
+      "name": "mass-ulw",
+      "note": "DAG 并行工作流",
+      "source": "omo-senpi",
+      "host": "Native"
+    },
+    {
+      "name": "ulw-research",
+      "note": "团队优先的饱和调研",
+      "source": "omo-senpi",
+      "host": "Native"
+    },
+    {
+      "name": "hyperplan",
+      "note": "对抗式多 agent 规划",
+      "source": "omo-senpi",
+      "host": "Native"
+    },
+    {
+      "name": "init-deep",
+      "note": "AGENTS.md 知识库",
+      "source": "omo-senpi",
+      "host": "Native"
+    },
+    {
+      "name": "onboarding",
+      "note": "新手引导",
+      "source": "omo-senpi",
+      "host": "Native"
+    },
+    {
+      "name": "give-me-tips",
+      "note": "解释 senpi tip",
+      "source": "omo-senpi",
+      "host": "Native"
+    },
+    {
+      "name": "omo-relay",
+      "note": "跨设备 relay",
+      "source": "omo-senpi",
+      "host": "Native"
+    },
+    {
+      "name": "visualize",
+      "note": "生成内联 HTML 报告/图表",
+      "source": "omo-senpi",
+      "host": "Native"
+    },
+    {
+      "name": "x-search",
+      "note": "X 搜索（Native 组件技能）",
+      "source": "omo-senpi",
+      "host": "Native"
+    }
+  ],
+  "opencode": [
+    {
+      "name": "browser",
+      "note": "浏览器自动化（provider 变体：dev-browser / playwright / playwright-cli）",
+      "source": "skills-loader-core",
+      "host": "OpenCode"
+    },
+    {
+      "name": "frontend",
+      "note": "前端、UI、CSS、SVG",
+      "source": "skills-loader-core",
+      "host": "OpenCode"
+    },
+    {
+      "name": "git",
+      "note": "原子提交、rebase、历史搜索",
+      "source": "skills-loader-core",
+      "host": "OpenCode"
+    },
+    {
+      "name": "review-work",
+      "note": "实现后的 gate review",
+      "source": "skills-loader-core",
+      "host": "OpenCode"
+    },
+    {
+      "name": "remove-ai-slops",
+      "note": "移除 AI 生成代码味道",
+      "source": "skills-loader-core",
+      "host": "OpenCode"
+    },
+    {
+      "name": "init-deep",
+      "note": "AGENTS.md 知识库",
+      "source": "skills-loader-core",
+      "host": "OpenCode"
+    },
+    {
+      "name": "debugging",
+      "note": "假设驱动的调试循环",
+      "source": "skills-loader-core",
+      "host": "OpenCode"
+    },
+    {
+      "name": "security-research",
+      "note": "团队模式安全审计",
+      "source": "skills-loader-core",
+      "host": "OpenCode"
+    },
+    {
+      "name": "security-review",
+      "note": "安全评审",
+      "source": "skills-loader-core",
+      "host": "OpenCode"
+    },
+    {
+      "name": "hyperplan",
+      "note": "对抗式规划",
+      "source": "skills-loader-core",
+      "host": "OpenCode"
+    },
+    {
+      "name": "visual-qa",
+      "note": "视觉 QA",
+      "source": "skills-loader-core",
+      "host": "OpenCode"
+    },
+    {
+      "name": "team-mode",
+      "note": "团队模式（条件启用）",
+      "source": "skills-loader-core",
+      "host": "OpenCode"
+    }
+  ],
+  "shared": [
+    {
+      "name": "ast-grep",
+      "note": "AST 结构化搜索/重写",
+      "source": "shared-skills",
+      "host": "共享，按宿主加载"
+    },
+    {
+      "name": "browser",
+      "note": "浏览器自动化",
+      "source": "shared-skills",
+      "host": "共享，按宿主加载"
+    },
+    {
+      "name": "coding-agent-sessions",
+      "note": "读取/搜索本地 agent 会话",
+      "source": "shared-skills",
+      "host": "共享，按宿主加载"
+    },
+    {
+      "name": "data-scientist",
+      "note": "DuckDB/Polars 数据分析",
+      "source": "shared-skills",
+      "host": "共享，按宿主加载"
+    },
+    {
+      "name": "debugging",
+      "note": "调试循环",
+      "source": "shared-skills",
+      "host": "共享，按宿主加载"
+    },
+    {
+      "name": "eval-integrity",
+      "note": "评估/基准完整性",
+      "source": "shared-skills",
+      "host": "共享，按宿主加载"
+    },
+    {
+      "name": "frontend",
+      "note": "前端与视觉",
+      "source": "shared-skills",
+      "host": "共享，按宿主加载"
+    },
+    {
+      "name": "git",
+      "note": "Git 操作",
+      "source": "shared-skills",
+      "host": "共享，按宿主加载"
+    },
+    {
+      "name": "github",
+      "note": "GitHub 操作",
+      "source": "shared-skills",
+      "host": "共享，按宿主加载"
+    },
+    {
+      "name": "init-deep",
+      "note": "AGENTS.md 知识库",
+      "source": "shared-skills",
+      "host": "共享，按宿主加载"
+    },
+    {
+      "name": "lsp-setup",
+      "note": "LSP 安装与配置",
+      "source": "shared-skills",
+      "host": "共享，按宿主加载"
+    },
+    {
+      "name": "programming",
+      "note": "严格语言实践",
+      "source": "shared-skills",
+      "host": "共享，按宿主加载"
+    },
+    {
+      "name": "refactor",
+      "note": "重构拆解",
+      "source": "shared-skills",
+      "host": "共享，按宿主加载"
+    },
+    {
+      "name": "remove-ai-slops",
+      "note": "移除 AI 代码味道",
+      "source": "shared-skills",
+      "host": "共享，按宿主加载"
+    },
+    {
+      "name": "review-work",
+      "note": "实现后评审",
+      "source": "shared-skills",
+      "host": "共享，按宿主加载"
+    },
+    {
+      "name": "ultimate-browsing",
+      "note": "难访问网页/反爬",
+      "source": "shared-skills",
+      "host": "共享，按宿主加载"
+    },
+    {
+      "name": "ulw-execute",
+      "note": "计划执行",
+      "source": "shared-skills",
+      "host": "共享，按宿主加载"
+    },
+    {
+      "name": "ulw-plan",
+      "note": "计划工作流",
+      "source": "shared-skills",
+      "host": "共享，按宿主加载"
+    },
+    {
+      "name": "ulw-research",
+      "note": "饱和调研",
+      "source": "shared-skills",
+      "host": "共享，按宿主加载"
+    },
+    {
+      "name": "visual-qa",
+      "note": "视觉 QA",
+      "source": "shared-skills",
+      "host": "共享，按宿主加载"
+    }
+  ],
+  "mcp": {
+    "native": [
+      {
+        "name": "context7",
+        "transport": "http",
+        "url": "https://mcp.context7.com/mcp",
+        "auth": "匿名；CONTEXT7_API_KEY 存在时 bearer",
+        "default": "enabled，lazy",
+        "source": "omo-senpi builtin-mcps"
+      },
+      {
+        "name": "grep_app",
+        "transport": "http",
+        "url": "https://mcp.grep.app",
+        "auth": "无",
+        "default": "enabled，lazy",
+        "source": "omo-senpi builtin-mcps"
+      },
+      {
+        "name": "websearch / webfetch",
+        "transport": "Senpi 内置工具",
+        "url": "不适用",
+        "auth": "由 provider 决定",
+        "default": "内置",
+        "source": "Senpi，不是 MCP"
+      }
+    ],
+    "opencode": [
+      {
+        "name": "websearch",
+        "transport": "remote",
+        "url": "Exa 默认；Tavily 可选",
+        "auth": "EXA_API_KEY / TAVILY_API_KEY",
+        "default": "enabled，按配置",
+        "source": "omo-opencode/src/mcp/websearch.ts"
+      },
+      {
+        "name": "context7",
+        "transport": "remote",
+        "url": "https://mcp.context7.com/mcp",
+        "auth": "匿名；CONTEXT7_API_KEY 存在时 bearer",
+        "default": "enabled",
+        "source": "omo-opencode/src/mcp/context7.ts"
+      },
+      {
+        "name": "grep_app",
+        "transport": "remote",
+        "url": "https://mcp.grep.app",
+        "auth": "无",
+        "default": "enabled",
+        "source": "omo-opencode/src/mcp/grep-app.ts"
+      },
+      {
+        "name": "lsp",
+        "transport": "local",
+        "url": "lsp-tools-mcp / lsp-daemon",
+        "auth": "本地进程",
+        "default": "enabled（可执行存在时）",
+        "source": "omo-opencode/src/mcp/lsp.ts"
+      },
+      {
+        "name": "skill MCP",
+        "transport": "按 skill 配置",
+        "url": "动态",
+        "auth": "按 skill",
+        "default": "按 skill",
+        "source": "skill-mcp-manager"
+      },
+      {
+        "name": "用户/远程 MCP",
+        "transport": "remote/local",
+        "url": "用户配置",
+        "auth": "用户配置",
+        "default": "按配置",
+        "source": "mcp-config-handler"
+      }
+    ]
+  },
+  "notes": [
+    "Native 的 bundled-skills 组件从打包的 plugin/skills 读取，源码树对应 packages/omo-senpi/skills；x-search 是单独组件技能。",
+    "OpenCode 的内置技能由 skills-loader-core 的 createBuiltinSkills 生成；browser 的 provider 变体会替换为 dev-browser 或 playwright/playwright-cli。",
+    "shared-skills 是跨宿主共享包；具体每个宿主实际加载哪些路径，需要按构建产物复核。",
+    "安装包计数曾出现 27 与 README 28 的差异；正式设计应固定构建产物再计数。",
+    "MCP 清单只列内置和框架入口，用户配置的 server 不在固定清单内。"
+  ]
+}

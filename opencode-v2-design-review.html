@@ -1,0 +1,779 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenCode V2 插件设计评审</title>
+<style>
+  :root { color-scheme: light dark; }
+
+  * { box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+  body {
+    margin: 0;
+    background: var(--background, light-dark(#fbfbf9, #0e0e0d));
+    color: var(--foreground, light-dark(#1a1a19, #ecece8));
+    font-family: var(--font-sans, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+    font-size: 16px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  .page {
+    width: 100%;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 clamp(0.75rem, 3vw, 1.25rem) 5rem;
+  }
+
+  .skip {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    background: var(--background, #fbfbf9);
+    color: var(--foreground, #1a1a19);
+    padding: 0.5rem 0.75rem;
+    z-index: 10;
+  }
+  .skip:focus { left: 1rem; top: 1rem; outline: 2px solid var(--primary, light-dark(#2e5d4f, #8fc7b4)); }
+
+  header {
+    padding: 2.5rem 0 2rem;
+    border-bottom: 1px solid var(--border, light-dark(#e5e5e2, #2a2a28));
+  }
+
+  h1 {
+    margin: 0 0 0.8rem;
+    max-width: 20ch;
+    font-size: clamp(1.9rem, 5vw, 2.75rem);
+    font-weight: 560;
+    line-height: 1.12;
+    letter-spacing: -0.025em;
+  }
+
+  .deck {
+    margin: 0 0 1.25rem;
+    max-width: 58ch;
+    font-size: 1.05rem;
+    color: var(--muted-foreground, light-dark(#62625f, #a3a39d));
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-size: 0.75rem;
+    color: var(--muted-foreground, light-dark(#62625f, #a3a39d));
+  }
+  .meta span { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .meta span + span::before {
+    content: "";
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.45;
+  }
+  .dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--primary, light-dark(#2e5d4f, #8fc7b4));
+    flex: none;
+  }
+
+  .focus {
+    margin: 1.5rem 0 0;
+    padding: 0 0 0 1rem;
+    border-left: 1px solid var(--border, light-dark(#e5e5e2, #2a2a28));
+    color: var(--muted-foreground, light-dark(#62625f, #a3a39d));
+    font-size: 0.92rem;
+  }
+  .focus p { margin: 0; max-width: 62ch; }
+  .focus strong { color: var(--foreground, light-dark(#1a1a19, #ecece8)); }
+
+  .toc {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.25rem 2rem;
+    margin: 2rem 0 0;
+    padding: 1rem 0 0;
+    border-top: 1px solid var(--border, light-dark(#e5e5e2, #2a2a28));
+    font-size: 0.85rem;
+  }
+  .toc a {
+    display: flex;
+    gap: 0.6rem;
+    padding: 0.15rem 0;
+    color: var(--muted-foreground, light-dark(#62625f, #a3a39d));
+    text-decoration: none;
+  }
+  .toc a:hover { color: var(--foreground, light-dark(#1a1a19, #ecece8)); }
+  .toc .n {
+    min-width: 1.4rem;
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-size: 0.7rem;
+  }
+
+  section { padding-top: 3.5rem; }
+
+  h2 {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    margin: 0 0 1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--border, light-dark(#e5e5e2, #2a2a28));
+    font-size: 1.45rem;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+  }
+  h2 .num {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--muted-foreground, light-dark(#62625f, #a3a39d));
+  }
+
+  h3 {
+    margin: 2rem 0 0.6rem;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  p { margin: 0 0 1rem; max-width: 72ch; }
+  ul, ol { margin: 0 0 1rem; padding-left: 1.2rem; }
+  li { margin: 0.35rem 0; max-width: 70ch; }
+  li::marker { color: var(--muted-foreground, light-dark(#62625f, #a3a39d)); }
+  strong { font-weight: 600; }
+
+  code {
+    padding: 0.1em 0.35em;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--foreground, #1a1a19) 6%, transparent);
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-size: 0.86em;
+  }
+
+  a { color: var(--primary, light-dark(#2e5d4f, #8fc7b4)); text-underline-offset: 0.18em; }
+  a:focus-visible { outline: 2px solid var(--primary, light-dark(#2e5d4f, #8fc7b4)); outline-offset: 3px; border-radius: 2px; }
+
+  .statement {
+    max-width: 42ch;
+    margin: 1.25rem 0 1.5rem;
+    padding: 0.1rem 0 0.1rem 1rem;
+    border-left: 1px solid var(--border, light-dark(#e5e5e2, #2a2a28));
+    font-size: 1.25rem;
+    line-height: 1.45;
+    letter-spacing: -0.01em;
+  }
+
+  .compare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+    margin: 1rem 0 1.5rem;
+  }
+  .compare > div + div {
+    padding-left: 2rem;
+    border-left: 1px solid var(--border, light-dark(#e5e5e2, #2a2a28));
+  }
+
+  .stack {
+    list-style: none;
+    margin: 1.5rem 0;
+    padding: 0 0 0 1.4rem;
+    border-left: 1px solid var(--border, light-dark(#e5e5e2, #2a2a28));
+  }
+  .stack-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: 1rem;
+    padding: 0.85rem 0;
+    margin: 0;
+    max-width: none;
+  }
+  .stack-row + .stack-row {
+    border-top: 1px solid color-mix(in srgb, var(--foreground, #1a1a19) 8%, transparent);
+  }
+  .stack-row::before {
+    content: "";
+    position: absolute;
+    left: -1.72rem;
+    top: 1.15rem;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--background, light-dark(#fbfbf9, #0e0e0d));
+    border: 1px solid var(--muted-foreground, light-dark(#62625f, #a3a39d));
+  }
+  .stack-label {
+    padding-top: 0.15rem;
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-size: 0.72rem;
+    color: var(--muted-foreground, light-dark(#62625f, #a3a39d));
+  }
+  .stack-body p { margin: 0 0 0.5rem; font-size: 0.95rem; }
+  .stack-body p:last-child { margin-bottom: 0; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.35rem; }
+  .chip {
+    padding: 0.08rem 0.45rem;
+    border: 1px solid var(--border, light-dark(#e5e5e2, #2a2a28));
+    border-radius: 999px;
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-size: 0.72rem;
+    color: var(--muted-foreground, light-dark(#62625f, #a3a39d));
+    white-space: nowrap;
+  }
+
+  .table-wrap { margin: 1rem 0 1.5rem; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; line-height: 1.45; }
+  .table-note {
+    margin: 0 0 0.55rem;
+    font-size: 0.75rem;
+    color: var(--muted-foreground, light-dark(#62625f, #a3a39d));
+  }
+  th {
+    padding: 0.45rem 0.6rem;
+    border-bottom: 1px solid var(--border, light-dark(#e5e5e2, #2a2a28));
+    text-align: left;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--muted-foreground, light-dark(#62625f, #a3a39d));
+    white-space: nowrap;
+  }
+  td {
+    padding: 0.6rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--foreground, #1a1a19) 8%, transparent);
+    vertical-align: top;
+  }
+  tr:last-child td { border-bottom: 0; }
+  td:first-child { color: var(--foreground, light-dark(#1a1a19, #ecece8)); }
+  .mono { font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: 0.82em; }
+
+  .phase {
+    display: inline-block;
+    width: fit-content;
+    padding: 0.05rem 0.35rem;
+    border: 1px solid var(--border, light-dark(#e5e5e2, #2a2a28));
+    border-radius: 4px;
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-size: 0.7rem;
+    color: var(--muted-foreground, light-dark(#62625f, #a3a39d));
+    white-space: nowrap;
+  }
+  .phase.p1 {
+    border-color: var(--muted-foreground, light-dark(#62625f, #a3a39d));
+    color: var(--foreground, light-dark(#1a1a19, #ecece8));
+    font-weight: 600;
+  }
+
+  .fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem 2rem;
+    margin: 0.75rem 0 1.5rem;
+  }
+  .fields > div {
+    display: grid;
+    grid-template-columns: 8rem minmax(0, 1fr);
+    gap: 0.5rem;
+    padding-top: 0.45rem;
+    border-top: 1px solid color-mix(in srgb, var(--foreground, #1a1a19) 8%, transparent);
+  }
+  .fields dt {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-size: 0.72rem;
+    color: var(--muted-foreground, light-dark(#62625f, #a3a39d));
+  }
+  .fields dd { margin: 0; font-size: 0.88rem; }
+
+  .layers, .steps, .questions {
+    list-style: none;
+    margin: 1rem 0 1.5rem;
+    padding: 0;
+  }
+  .layers { counter-reset: layer; }
+  .layers li {
+    counter-increment: layer;
+    display: grid;
+    grid-template-columns: 1.8rem minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.55rem 0;
+    border-top: 1px solid color-mix(in srgb, var(--foreground, #1a1a19) 8%, transparent);
+    margin: 0;
+    max-width: none;
+  }
+  .layers li::before {
+    content: counter(layer, decimal-leading-zero);
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-size: 0.72rem;
+    color: var(--muted-foreground, light-dark(#62625f, #a3a39d));
+  }
+  .layers strong { display: block; font-size: 0.92rem; margin-bottom: 0.1rem; }
+  .layers span { color: var(--muted-foreground, light-dark(#62625f, #a3a39d)); font-size: 0.86rem; }
+
+  .steps { counter-reset: step; }
+  .steps li {
+    counter-increment: step;
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.65rem 0;
+    border-top: 1px solid color-mix(in srgb, var(--foreground, #1a1a19) 8%, transparent);
+    margin: 0;
+    max-width: none;
+  }
+  .steps li::before {
+    content: counter(step, decimal-leading-zero);
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-size: 0.72rem;
+    color: var(--muted-foreground, light-dark(#62625f, #a3a39d));
+  }
+  .steps strong { display: block; font-size: 0.92rem; }
+  .steps span { color: var(--muted-foreground, light-dark(#62625f, #a3a39d)); font-size: 0.86rem; }
+
+  .questions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem 2rem;
+    counter-reset: q;
+  }
+  .questions li {
+    counter-increment: q;
+    display: grid;
+    grid-template-columns: 1.6rem minmax(0, 1fr);
+    gap: 0.5rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid color-mix(in srgb, var(--foreground, #1a1a19) 8%, transparent);
+    font-size: 0.88rem;
+    margin: 0;
+    max-width: none;
+  }
+  .questions li::before {
+    content: counter(q, decimal-leading-zero);
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-size: 0.7rem;
+    color: var(--muted-foreground, light-dark(#62625f, #a3a39d));
+  }
+  .questions strong { display: block; }
+
+  .callout {
+    margin: 1.25rem 0 1.5rem;
+    padding: 0 0 0 1rem;
+    border-left: 1px solid var(--border, light-dark(#e5e5e2, #2a2a28));
+    color: var(--muted-foreground, light-dark(#62625f, #a3a39d));
+    font-size: 0.92rem;
+    max-width: 64ch;
+  }
+  .callout strong { color: var(--foreground, light-dark(#1a1a19, #ecece8)); }
+  .callout p { margin: 0; max-width: none; }
+
+  footer {
+    margin-top: 4rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border, light-dark(#e5e5e2, #2a2a28));
+    max-width: 72ch;
+    font-size: 0.75rem;
+    color: var(--muted-foreground, light-dark(#62625f, #a3a39d));
+  }
+  footer p { margin: 0 0 0.4rem; max-width: none; }
+
+  @media (max-width: 640px) {
+    .toc { grid-template-columns: 1fr; }
+    .compare { grid-template-columns: 1fr; gap: 1.5rem; }
+    .compare > div + div {
+      padding-left: 0;
+      border-left: 0;
+      border-top: 1px solid var(--border, light-dark(#e5e5e2, #2a2a28));
+      padding-top: 1.25rem;
+    }
+    .fields { grid-template-columns: 1fr; }
+    .fields > div { grid-template-columns: 7rem minmax(0, 1fr); }
+    .questions { grid-template-columns: 1fr; }
+    .stack-row { grid-template-columns: 1fr; gap: 0.25rem; }
+    .stack-row::before { top: 0.95rem; }
+  }
+
+  @media (max-width: 560px) {
+    .meta { gap: 0.35rem 1.25rem; }
+    .meta span + span::before { display: none; }
+    .table-wrap { overflow-x: visible; }
+    table, thead, tbody, tr, th, td { display: block; }
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+    tr {
+      padding: 0.75rem 0;
+      border-bottom: 1px solid var(--border, light-dark(#e5e5e2, #2a2a28));
+    }
+    tr:last-child { border-bottom: 0; }
+    td {
+      display: grid;
+      grid-template-columns: 7.5rem minmax(0, 1fr);
+      gap: 0.5rem;
+      padding: 0.2rem 0;
+      border-bottom: 0;
+    }
+    td::before {
+      content: attr(data-label);
+      padding-top: 0.1rem;
+      font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+      font-size: 0.7rem;
+      color: var(--muted-foreground, light-dark(#62625f, #a3a39d));
+    }
+    td:first-child { font-weight: 600; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到主要内容</a>
+<div class="page">
+
+  <header>
+    <h1>OpenCode V2 插件设计评审</h1>
+    <p class="deck">一个 main 编排者，全量 subagent/category 劳动力层，OmO 级任务底座。入口可以少，劳动力层不能少。</p>
+    <div class="meta">
+      <span><span class="dot" aria-hidden="true"></span>修订版</span>
+      <span>目标态不是 MVP</span>
+      <span>对齐基准：Native 7 + OpenCode 11 并集</span>
+    </div>
+    <blockquote class="focus">
+      <p><strong>评审重点</strong>：第 4 节的 parity 矩阵和第 7 节的有意差异。如果这两处对，后面的阶段划分就好定；如果还有缺项，直接指出。</p>
+    </blockquote>
+  </header>
+
+  <nav class="toc" aria-label="目录">
+    <a href="#goal"><span class="n">01</span>目标与修正</a>
+    <a href="#architecture"><span class="n">02</span>总体架构</a>
+    <a href="#entry"><span class="n">03</span>入口轴：main 加 hard plan</a>
+    <a href="#workforce"><span class="n">04</span>劳动力轴：全量对齐</a>
+    <a href="#foundation"><span class="n">05</span>任务底座</a>
+    <a href="#rules"><span class="n">06</span>运行规则</a>
+    <a href="#differences"><span class="n">07</span>与 OmO 的有意差异</a>
+    <a href="#open"><span class="n">08</span>待确认</a>
+    <a href="#next"><span class="n">09</span>下一步</a>
+  </nav>
+
+  <main id="main">
+
+    <section id="goal" aria-labelledby="goal-title">
+      <h2 id="goal-title"><span class="num">01</span>目标与修正</h2>
+      <p>这不是精简版。目标态是 OmO parity 的超集，不是最小可用插件。subagent/category 至少对齐 OmO，取 Native 与 OpenCode 的并集；任务底座覆盖状态、通知、恢复、隔离、团队、DAG、记忆。实现可以分阶段，阶段是顺序，不是删能力。</p>
+      <blockquote class="statement">一个 main 编排者 + 全量 subagent/category 劳动力层 + OmO 级任务底座。</blockquote>
+      <p>两条轴要分开：</p>
+      <div class="compare">
+        <div>
+          <h3>入口轴</h3>
+          <p>用户怎么进入工作。main 默认，plan 硬规划。这里不用四个 primary。</p>
+        </div>
+        <div>
+          <h3>劳动力轴</h3>
+          <p>实际干活的角色和路由。这里要全量，至少对齐 OmO 的并集，不能精简。</p>
+        </div>
+      </div>
+      <p>上一版把两条轴混在一起，所以看起来像精简版。这一版分开写。</p>
+    </section>
+
+    <section id="architecture" aria-labelledby="architecture-title">
+      <h2 id="architecture-title"><span class="num">02</span>总体架构</h2>
+      <p>从用户到任务底座，五层。</p>
+      <ol class="stack">
+        <li class="stack-row">
+          <span class="stack-label">用户</span>
+          <div class="stack-body"><p>对话、审批、评审。</p></div>
+        </li>
+        <li class="stack-row">
+          <span class="stack-label">main</span>
+          <div class="stack-body">
+            <p>编排者：对话、意图、计划审批、委派、验证、综合。</p>
+            <div class="chips">
+              <span class="chip">Intent Gate</span>
+              <span class="chip">六段 brief</span>
+              <span class="chip">只读验证</span>
+              <span class="chip">quick</span>
+            </div>
+          </div>
+        </li>
+        <li class="stack-row">
+          <span class="stack-label">入口</span>
+          <div class="stack-body"><p>main 默认 / plan 硬规划。plan 只读代码，只写计划文件。</p></div>
+        </li>
+        <li class="stack-row">
+          <span class="stack-label">劳动力</span>
+          <div class="stack-body">
+            <p>Subagent roster（全量）加 Category（模型、变体、推理档、prompt 增量）。</p>
+            <div class="chips">
+              <span class="chip">规划</span>
+              <span class="chip">执行</span>
+              <span class="chip">评审 / QA</span>
+              <span class="chip">研究</span>
+              <span class="chip">文档</span>
+            </div>
+          </div>
+        </li>
+        <li class="stack-row">
+          <span class="stack-label">底座</span>
+          <div class="stack-body"><p>状态、通知、恢复、隔离、团队、DAG、记忆。</p></div>
+        </li>
+      </ol>
+      <p>三条原则：</p>
+      <ol>
+        <li><strong>main 不直接做重活，但保留只读验证和 quick。</strong>否则它只能信子 Agent 自述，退化成路由器。</li>
+        <li><strong>plan 是入口模式，不是规划层的全部。</strong>planner、plan-consultant、plan-reviewer 仍然是 subagent。</li>
+        <li><strong>Category 是完整的模型和增量路由，不是模型别名。</strong>agent 决定角色和工具，category 决定模型和增量。</li>
+      </ol>
+    </section>
+
+    <section id="entry" aria-labelledby="entry-title">
+      <h2 id="entry-title"><span class="num">03</span>入口轴：main 加 hard plan</h2>
+      <h3>为什么不是四个 primary</h3>
+      <p>OpenCode 的四个 primary 是 <code>sisyphus</code>、<code>hephaestus</code>、<code>prometheus</code>、<code>atlas</code>。它们是产品化的角色菜单，优点是硬工具边界和模型角色绑定，代价是四套 prompt、模型策略、工具面，角色重叠，模式歧义。对个人插件，入口越少越好。</p>
+      <div class="compare">
+        <div>
+          <h3>main 的职责</h3>
+          <ul>
+            <li>与用户对话，做 Intent Gate。</li>
+            <li>分解任务，写六段式委派 brief。</li>
+            <li>主持计划访谈和审批，拥有计划文件。</li>
+            <li>调度 subagent，收集结果，处理失败和续跑。</li>
+            <li>只读验证：读文件、看 diff、查诊断、检查 artifact。</li>
+            <li>最终综合和交付，小事直接做或走 quick。</li>
+          </ul>
+        </div>
+        <div>
+          <h3>plan 模式</h3>
+          <ul>
+            <li>只读代码，只写 <code>.omo/plans/</code>。</li>
+            <li>禁 bash、禁业务编辑。</li>
+            <li>计划模式 sticky，<code>do X</code> 也意味着 <code>plan X</code>。</li>
+            <li>实现必须由用户显式切回 main 或 <code>/execute</code> 启动。</li>
+            <li>plan-consultant 做缺口分析，plan-reviewer 做一次性评审。</li>
+            <li>plan gate 控制两个子 Agent 的 spawn，不控制 main 的对话。</li>
+          </ul>
+        </div>
+      </div>
+      <h3>quick 通道</h3>
+      <p>两条路径：main 直接做单文件、位置明确、低风险的任务；需要动一下手但不值得完整计划的，走 <code>quick</code> category。边界是不要用于开放式或跨模块任务。</p>
+    </section>
+
+    <section id="workforce" aria-labelledby="workforce-title">
+      <h2 id="workforce-title"><span class="num">04</span>劳动力轴：subagent 加 category 全量对齐</h2>
+      <h3>Agent roster</h3>
+      <p>OmO 两版的角色去重后，至少覆盖这些。这不是全部内置，而是能力覆盖；可以合并近似角色，但能力不能缺。</p>
+      <p class="table-note">角色映射与职责</p>
+      <div class="table-wrap">
+        <table aria-label="角色映射与职责">
+          <thead>
+            <tr><th scope="col">OmO 角色</th><th scope="col">插件角色</th><th scope="col">类型</th><th scope="col">职责</th></tr>
+          </thead>
+          <tbody>
+            <tr><td data-label="OmO 角色"><span class="mono">sisyphus</span></td><td data-label="插件角色">main</td><td data-label="类型">入口</td><td data-label="职责">编排、委派、验证、交付</td></tr>
+            <tr><td data-label="OmO 角色"><span class="mono">prometheus</span></td><td data-label="插件角色">planner</td><td data-label="类型">subagent / 模式</td><td data-label="职责">计划访谈、代码探索、写计划</td></tr>
+            <tr><td data-label="OmO 角色"><span class="mono">metis</span></td><td data-label="插件角色">plan-consultant</td><td data-label="类型">subagent</td><td data-label="职责">计划前缺口分析</td></tr>
+            <tr><td data-label="OmO 角色"><span class="mono">momus</span></td><td data-label="插件角色">plan-reviewer</td><td data-label="类型">subagent</td><td data-label="职责">一次性计划评审</td></tr>
+            <tr><td data-label="OmO 角色"><span class="mono">sisyphus-junior</span></td><td data-label="插件角色">executor</td><td data-label="类型">subagent</td><td data-label="职责">通用执行</td></tr>
+            <tr><td data-label="OmO 角色"><span class="mono">hephaestus</span></td><td data-label="插件角色">deep-executor</td><td data-label="类型">subagent</td><td data-label="职责">深度自主执行</td></tr>
+            <tr><td data-label="OmO 角色"><span class="mono">atlas</span></td><td data-label="插件角色">todo-runner</td><td data-label="类型">subagent</td><td data-label="职责">按计划分波执行、勾选、Final Wave</td></tr>
+            <tr><td data-label="OmO 角色"><span class="mono">oracle</span></td><td data-label="插件角色">oracle</td><td data-label="类型">subagent</td><td data-label="职责">只读高智力顾问</td></tr>
+            <tr><td data-label="OmO 角色"><span class="mono">explore</span></td><td data-label="插件角色">explore</td><td data-label="类型">subagent</td><td data-label="职责">本地代码搜索</td></tr>
+            <tr><td data-label="OmO 角色"><span class="mono">librarian</span></td><td data-label="插件角色">librarian</td><td data-label="类型">subagent</td><td data-label="职责">外部文档和 OSS 研究</td></tr>
+            <tr><td data-label="OmO 角色"><span class="mono">multimodal-looker</span></td><td data-label="插件角色">multimodal-looker</td><td data-label="类型">subagent</td><td data-label="职责">图片、PDF、图表分析</td></tr>
+            <tr><td data-label="OmO 角色">Native code-reviewer</td><td data-label="插件角色">code-reviewer</td><td data-label="类型">subagent</td><td data-label="职责">代码评审、反 AI slop</td></tr>
+            <tr><td data-label="OmO 角色">Native qa-executor</td><td data-label="插件角色">qa-executor</td><td data-label="类型">subagent</td><td data-label="职责">真实场景 QA、artifact 矩阵</td></tr>
+            <tr><td data-label="OmO 角色">Native gate-reviewer</td><td data-label="插件角色">gate-reviewer</td><td data-label="类型">subagent</td><td data-label="职责">最终门、复现成功声明</td></tr>
+            <tr><td data-label="OmO 角色">无对应</td><td data-label="插件角色">docs</td><td data-label="类型">subagent</td><td data-label="职责">文档、README、变更说明</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>自定义 Agent</h3>
+      <dl class="fields">
+        <div><dt>name / mode</dt><dd>名称、primary 或 subagent</dd></div>
+        <div><dt>model / models</dt><dd>模型链、fallback</dd></div>
+        <div><dt>categories</dt><dd>可借用的 Category 列表</dd></div>
+        <div><dt>prompt</dt><dd>角色提示或提示文件</dd></div>
+        <div><dt>tools</dt><dd>allow / deny 工具面</dd></div>
+        <div><dt>permissions</dt><dd>权限与守卫</dd></div>
+        <div><dt>temperature</dt><dd>采样参数</dd></div>
+        <div><dt>top_p / maxTokens</dt><dd>生成参数</dd></div>
+      </dl>
+
+      <h3>Category</h3>
+      <p>至少覆盖 Native 的 10 个分类：</p>
+      <div class="chips">
+        <span class="chip">quick</span>
+        <span class="chip">visual-engineering</span>
+        <span class="chip">artistry</span>
+        <span class="chip">deep-low</span>
+        <span class="chip">deep-high</span>
+        <span class="chip">ultrabrain</span>
+        <span class="chip">unspecified-low</span>
+        <span class="chip">unspecified-high</span>
+        <span class="chip">writing</span>
+        <span class="chip">architect</span>
+      </div>
+      <p>每个 Category 要支持：</p>
+      <dl class="fields">
+        <div><dt>model chain</dt><dd>主模型、fallback 链</dd></div>
+        <div><dt>variant / reasoning</dt><dd>变体、推理档、thinking level</dd></div>
+        <div><dt>prompt_append</dt><dd>分类增量，不复制模型核心</dd></div>
+        <div><dt>requiresModel</dt><dd>精确模型门控</dd></div>
+        <div><dt>tools</dt><dd>工具面覆盖</dd></div>
+        <div><dt>temperature / top_p</dt><dd>采样参数</dd></div>
+        <div><dt>maxTokens</dt><dd>输出上限</dd></div>
+        <div><dt>disabled</dt><dd>禁用项与覆盖项</dd></div>
+      </dl>
+      <p>路由规则：agent 决定角色、工具、生命周期；category 决定模型、变体、推理档、prompt 增量；agent 加 category 可以显式组合，角色优先；只给 category 时落到通用 executor；门控和 fallback 在解析阶段完成。</p>
+      <p>这是对 Native 的 <code>category XOR subagent_type</code> 和 OpenCode 的“category 覆盖 subagent_type 并固定落到 sisyphus-junior”的改进。不是简化，是可组合化。</p>
+
+      <h3>Prompt 拼装</h3>
+      <ol class="layers">
+        <li><div><strong>模型核心</strong><span>按 provider/model 选 Senpi preset 或等价核心。</span></div></li>
+        <li><div><strong>宿主转换</strong><span>把工具名、权限、任务系统名称转换成 V2 的 surface。</span></div></li>
+        <li><div><strong>模型核心 frame</strong><span>保存工具、权限、上下文，按运行时模型重建。</span></div></li>
+        <li><div><strong>角色 prompt</strong><span>Agent 的身份、工作流、工具策略。</span></div></li>
+        <li><div><strong>Category 增量</strong><span>为什么选这个分类、完成是什么样。</span></div></li>
+        <li><div><strong>上下文注入</strong><span>AGENTS.md、rules、memory、skills。</span></div></li>
+        <li><div><strong>模式注入</strong><span>plan、execute、review、ultrawork。</span></div></li>
+      </ol>
+      <p>关键约束：模型身份与角色身份分离，同一角色可以换模型；Category 只写增量；一个宿主转换，不维护两份核心；稳定前缀和易变上下文分离。</p>
+
+      <h3>工具策略</h3>
+      <ul>
+        <li>per-agent allow/deny，last-match-wins。</li>
+        <li>tool table 过滤，按 agent、stance、配置裁剪。</li>
+        <li><code>tool.definition</code> 改写描述，<code>tool.execute.before/after</code> 守卫。</li>
+        <li>task、task_send、task_cancel、task_output、workflow、workpool。</li>
+        <li>team、memory、LSP、MCP、browser、computer use 等工具面。</li>
+      </ul>
+      <p>硬边界：planner 不能 bash，不能写业务代码；reviewer 只读；executor 不能 spawn planner 或 reviewer；main 默认不写业务代码，但保留只读验证和 quick；破坏性操作要过权限门。</p>
+    </section>
+
+    <section id="foundation" aria-labelledby="foundation-title">
+      <h2 id="foundation-title"><span class="num">05</span>任务底座</h2>
+      <p>目标态对齐 Native，不做“够用就行”的简化。阶段 1 是能跑起来，阶段 2 是长任务可靠，阶段 3 是完整对齐。所有能力都在设计范围内，只是实现顺序不同。</p>
+      <p class="table-note">底座能力与阶段</p>
+      <div class="table-wrap">
+        <table aria-label="底座能力与阶段">
+          <thead>
+            <tr><th scope="col">能力</th><th scope="col">目标态</th><th scope="col">阶段</th></tr>
+          </thead>
+          <tbody>
+            <tr><td data-label="能力">宿主 hook</td><td data-label="目标态">session、tool、idle、agent/model 解析、工具表过滤</td><td data-label="阶段"><span class="phase p1">1</span></td></tr>
+            <tr><td data-label="能力">Agent / Category 注册表</td><td data-label="目标态">全量 roster、自定义 Agent、Category 字段</td><td data-label="阶段"><span class="phase p1">1</span></td></tr>
+            <tr><td data-label="能力">路由</td><td data-label="目标态">agent 加 category、门控、fallback、权限</td><td data-label="阶段"><span class="phase p1">1</span></td></tr>
+            <tr><td data-label="能力">Prompt 拼装</td><td data-label="目标态">七层，模型核心和角色分离</td><td data-label="阶段"><span class="phase p1">1</span></td></tr>
+            <tr><td data-label="能力">工具策略</td><td data-label="目标态">per-agent、per-stance、before/after</td><td data-label="阶段"><span class="phase p1">1</span></td></tr>
+            <tr><td data-label="能力">任务记录与状态</td><td data-label="目标态">七态、JSONL、TTL、停放</td><td data-label="阶段"><span class="phase p1">1</span></td></tr>
+            <tr><td data-label="能力">完成通知</td><td data-label="目标态">事件驱动，按父会话状态路由、缓冲、重投递</td><td data-label="阶段"><span class="phase p1">1</span></td></tr>
+            <tr><td data-label="能力">控制面</td><td data-label="目标态">spawn、send、cancel、resume、output、retry、amend</td><td data-label="阶段"><span class="phase p1">1</span></td></tr>
+            <tr><td data-label="能力">证据合同</td><td data-label="目标态">改动文件、命令、artifact、风险</td><td data-label="阶段"><span class="phase p1">1</span></td></tr>
+            <tr><td data-label="能力">崩溃对账</td><td data-label="目标态">flush、reconcile、re-observe、re-deliver</td><td data-label="阶段"><span class="phase">2</span></td></tr>
+            <tr><td data-label="能力">隔离</td><td data-label="目标态">CoW / worktree、merge、保留 patch 或 branch</td><td data-label="阶段"><span class="phase">2</span></td></tr>
+            <tr><td data-label="能力">计划执行</td><td data-label="目标态">boulder、notepad、ledger、plan gate、continuation</td><td data-label="阶段"><span class="phase">2</span></td></tr>
+            <tr><td data-label="能力">可观测</td><td data-label="目标态">task 列表、状态、通知</td><td data-label="阶段"><span class="phase">2</span></td></tr>
+            <tr><td data-label="能力">团队</td><td data-label="目标态">lead-only、邮箱、poller、成员生命周期</td><td data-label="阶段"><span class="phase">3</span></td></tr>
+            <tr><td data-label="能力">DAG</td><td data-label="目标态">WAL、checkpoint、依赖前沿、暂停/恢复</td><td data-label="阶段"><span class="phase">3</span></td></tr>
+            <tr><td data-label="能力">记忆</td><td data-label="目标态">git-backed、命令、facts、reflection、dream、Kibitzer</td><td data-label="阶段"><span class="phase">3</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        <p><strong>最容易低估的是完成通知和崩溃对账，不是 DAG。</strong>纯编排者的体验取决于两件事：子任务完成后我什么时候知道，重启后我还能不能接上。</p>
+      </div>
+    </section>
+
+    <section id="rules" aria-labelledby="rules-title">
+      <h2 id="rules-title"><span class="num">06</span>运行规则</h2>
+      <h3>六段式委派</h3>
+      <ol>
+        <li><strong>TASK</strong>：原子目标。</li>
+        <li><strong>EXPECTED OUTCOME</strong>：具体交付物和成功标准。</li>
+        <li><strong>REQUIRED TOOLS</strong>：工具白名单。</li>
+        <li><strong>MUST DO</strong>：穷举要求。</li>
+        <li><strong>MUST NOT DO</strong>：禁止动作。</li>
+        <li><strong>CONTEXT</strong>：文件路径、现有模式、约束。</li>
+      </ol>
+      <p>原文原则：<code>Vague prompts = rejected. Be exhaustive.</code> 以及 <code>If your prompt is under 30 lines, it's TOO SHORT.</code></p>
+
+      <h3>共享工件</h3>
+      <p>计划文件是 ground truth；notepad 记录 learnings、decisions、issues、problems；每次委派前读 notepad，把 inherited wisdom 写进 brief；子 Agent 读同一批文件，不是主 Agent 的转述。</p>
+
+      <h3>会话续跑</h3>
+      <p>每次 task 返回 <code>ses_...</code>；修错回到同一个会话，带上真实错误；不重新 spawn，不重复探索。</p>
+
+      <h3>独立验证</h3>
+      <p>子 Agent 的自述不可信；main 跑诊断、构建、测试，读每一个改动文件，对照声称和实际代码；面向用户的改动要真实跑一遍；QA 的每个 PASS 必须指向非空 artifact；没有证据就不算完成。</p>
+
+      <h3>计划对话</h3>
+      <p>main 主持访谈和审批；planner 做代码库分析、草案、缺口；plan-consultant 做计划前缺口分析；plan-reviewer 做一次性评审；计划文件由 main 拥有，子 Agent 只是顾问。</p>
+
+      <h3>并行与续跑</h3>
+      <p>默认并行，只有命名依赖或文件冲突才串行；委派探索后不要自己重复搜；验证通过后自动继续，不要问“要不要继续”；重复签名要停，连续失败要停，不能打转。</p>
+    </section>
+
+    <section id="differences" aria-labelledby="differences-title">
+      <h2 id="differences-title"><span class="num">07</span>与 OmO 的有意差异</h2>
+      <ol>
+        <li><strong>入口从四个 primary 收成 main 加 hard plan。</strong>这是入口简化，不是劳动力简化。</li>
+        <li><strong>agent 加 category 可组合。</strong>角色和工具由 agent 决定，模型和增量由 category 决定，不让 category 覆盖角色。</li>
+        <li><strong>计划对话留在 main。</strong>Prometheus 是独立 primary，Native 是技能模式；这里取两者之间，main 主持对话，planner 做分析。</li>
+        <li><strong>main 默认不执行，但保留只读验证和 quick。</strong>Atlas 是纯指挥，Sisyphus 会做极简任务；这里取中间，避免退化成路由器。</li>
+        <li><strong>Category 取 Native 的完整语义，不取 OpenCode 的固定 junior。</strong>保留模型链、变体、推理档、prompt 增量、门控和 fallback。</li>
+        <li><strong>任务底座对齐 Native，不把 DAG、team、memory 当可选。</strong>它们是目标态的一部分，只是分阶段实现。</li>
+      </ol>
+    </section>
+
+    <section id="open" aria-labelledby="open-title">
+      <h2 id="open-title"><span class="num">08</span>待确认</h2>
+      <ol class="questions">
+        <li><div><strong>对齐基准</strong>Native 7 加 OpenCode 11 的并集，还是只对齐其中一版？我默认并集。</div></li>
+        <li><div><strong>工作习惯</strong>更偏“先长时间规划再执行”，还是“边聊边改、计划在过程中长出来”？这决定 plan 模式的硬度和 primary 数量。</div></li>
+        <li><div><strong>main 的模型</strong>判断力优先，还是执行速度优先？</div></li>
+        <li><div><strong>quick 路径</strong>main 直接做，还是全部走 quick 子 Agent？</div></li>
+        <li><div><strong>V2 API</strong>是否提供 session、tool、idle hook，是否支持 per-request 工具过滤和模型覆盖？</div></li>
+        <li><div><strong>实现顺序</strong>先做 <code>ulw-plan</code>/<code>ulw-execute</code>，还是先做 research/team，还是先做通用 executor？</div></li>
+        <li><div><strong>配置面</strong>新增 <code>[opencode-v2]</code>，还是复用 <code>[opencode]</code> 加版本标记？</div></li>
+        <li><div><strong>docs 角色</strong>独立 docs Agent，还是 writing category 加通用 executor？</div></li>
+      </ol>
+    </section>
+
+    <section id="next" aria-labelledby="next-title">
+      <h2 id="next-title"><span class="num">09</span>下一步</h2>
+      <ol class="steps">
+        <li><div><strong>V2 spike</strong><span>注册一个 agent、一个 tool、一个 system transform、一个 idle hook，验证工具过滤和模型覆盖。</span></div></li>
+        <li><div><strong>Parity matrix</strong><span>agent × category × tools × model chain × prompt × task lifecycle，把“至少对齐 OmO”变成可检查的表。</span></div></li>
+        <li><div><strong>冻结任务引擎接口</strong><span>record、state、spawn、collect、cancel、resume、notify。</span></div></li>
+        <li><div><strong>阶段 1</strong><span>注册表、路由、prompt、工具策略、任务记录、完成通知、控制面、证据合同。</span></div></li>
+        <li><div><strong>计划门</strong><span>plan gate、boulder、notepad、ledger。</span></div></li>
+        <li><div><strong>阶段 2 / 3</strong><span>崩溃对账、隔离、可观测，然后团队、DAG、记忆。</span></div></li>
+      </ol>
+    </section>
+
+  </main>
+
+  <footer>
+    <p><strong>依据与边界</strong></p>
+    <p>事实来自 OmO 5.1.84、Senpi 2026.11.23、OpenCode 1.18.31 的静态代码阅读，以及固定 commit <code>1a3f88cf</code> 的 Sisyphus 与 Atlas 提示词。V2 入口目前只做 setup，需以 V2 源码复核。页面不含性能数据。</p>
+    <p>参考：<code>packages/omo-opencode/src/agents/sisyphus/default.ts</code>、<code>packages/prompts-core/prompts/atlas/default.md</code>。</p>
+    <p><a href="#main">回到顶部</a></p>
+  </footer>
+
+</div>
+</body>
+</html>
