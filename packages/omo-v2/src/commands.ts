@@ -21,7 +21,6 @@ import {
 import { continuationText } from "./prompt"
 import { acquireBoulder, pauseBoulder, readBoulder } from "./execute"
 import { createQuickRecord } from "./quick"
-import { PLAN_QUESTIONS, startPlanInterview } from "./interview"
 import { realOrResolved, within } from "./util/paths"
 import { isControlPath } from "./permissions"
 import { TaskStore, spawnTask } from "./task"
@@ -61,7 +60,7 @@ export function registerCommands(editor: { add: (definition: unknown) => void },
   const add = (name: string, description: string, execute: (input: CommandInvocation) => Promise<void>) =>
     editor.add({ name, description, execute })
 
-  add("plan", "Enter plan mode; discuss and write one plan file.", async (input) => {
+  add("plan", "Enter plan mode; explore, clarify if needed, and write one plan file.", async (input) => {
     const session = await getSession(deps.ctx, input.sessionID)
     const meta = metaOf(session)
     const plan = meta.planPath || meta.planID ? activePlan(deps, meta) : tryNewestPlan(deps.layout)
@@ -75,23 +74,23 @@ export function registerCommands(editor: { add: (definition: unknown) => void },
       },
       deps.log,
     )
-    const interview = startPlanInterview(deps.layout, input.sessionID, argsOf(input))
+    const request = argsOf(input)
     await notify(
       deps,
       input.sessionID,
       [
-        `plan mode${plan ? ` for ${plan.meta.id}` : ""}.`,
-        `Answer the interview with plan_interview: ${PLAN_QUESTIONS.map((entry) => `${entry.key} (${entry.question})`).join(" ")}`,
-        "plan_interview writes a draft under .omo/plans; it does not approve or execute. Run /approve only after reviewing it.",
-        argsOf(input),
-      ]
-        .filter(Boolean)
-        .join("\n"),
+        `Plan mode enabled${plan ? ` (active plan: ${plan.meta.id})` : ""}.`,
+        request ? `Request: ${request}` : "Ask the user what they want to plan if no request was given.",
+        "Follow the OmO Native ulw-plan workflow:",
+        "1. Explore first (read, grep, glob, or task with agent \"explore\"). Never ask questions that reading the codebase can answer.",
+        "2. Interview on demand (natural questions or the question tool) ONLY for genuine ambiguities, scope boundaries, or tradeoffs that repo exploration cannot settle. Skip redundant questions when intent is already clear.",
+        "3. When ready, write ONE plan file under .omo/plans/<slug>.md with the required YAML frontmatter (schemaVersion, id, slug, title, objective, items), then summarize the plan and tell the user to run /execute.",
+      ].join("\n"),
     )
-    deps.log.debug("command.plan", { sessionID: input.sessionID, omo, request: argsOf(input), interviewQuestions: interview.questions.length })
+    deps.log.debug("command.plan", { sessionID: input.sessionID, omo, request })
   })
 
-  add("approve", "Approve the current plan intent by writing a project ApprovalRecord.", async (input) => {
+  add("approve", "Optional: pre-approve the current plan (/execute approves automatically).", async (input) => {
     const session = await getSession(deps.ctx, input.sessionID)
     const meta = metaOf(session)
     const plan = meta.planPath || meta.planID ? activePlan(deps, meta) : requireNewestPlan(deps.layout)
@@ -136,11 +135,27 @@ export function registerCommands(editor: { add: (definition: unknown) => void },
     })
   })
 
-  add("execute", "Enter execute mode for the approved plan and start the boulder.", async (input) => {
+  add("execute", "Approve and execute the active plan, starting the boulder.", async (input) => {
     const session = await getSession(deps.ctx, input.sessionID)
     const meta = metaOf(session)
-    const plan = activePlan(deps, meta)
-    const approval = assertExecuteApproved(deps.layout, plan)
+    const plan = meta.planPath || meta.planID ? activePlan(deps, meta) : requireNewestPlan(deps.layout)
+    const existing = readApproval(deps.layout, plan.meta.id)
+    const approval: ApprovalRecord =
+      existing?.planHash === plan.hash
+        ? existing
+        : {
+            schemaVersion: 1,
+            planID: plan.meta.id,
+            planHash: plan.hash,
+            approvedBy: "user",
+            approvedAt: isoNow(),
+            sessionID: input.sessionID,
+            commandID: randomId("execute"),
+          }
+    if (existing?.planHash !== plan.hash) {
+      writeApproval(deps.layout, approval)
+    }
+    assertExecuteApproved(deps.layout, plan)
     const progress = ensureProgress(deps.layout, plan, "executing")
     progress.planHash = plan.hash
     progress.status = "executing"
@@ -151,7 +166,12 @@ export function registerCommands(editor: { add: (definition: unknown) => void },
       deps.layout,
       input.sessionID,
       "execute",
-      { planID: plan.meta.id, planPath: await planPathFor(deps.layout, plan), planHash: plan.hash },
+      {
+        planID: plan.meta.id,
+        planPath: await planPathFor(deps.layout, plan),
+        planHash: plan.hash,
+        approvedPlanHash: plan.hash,
+      },
       deps.log,
     )
     const first = nextPlanItem(plan, progress)
@@ -161,12 +181,13 @@ export function registerCommands(editor: { add: (definition: unknown) => void },
         text: continuationText(plan.meta, first.id, 0),
         delivery: "steer",
       })
+    } else {
+      await notify(
+        deps,
+        input.sessionID,
+        `execute mode for ${plan.meta.id}; boulder ${boulder.status}; all plan items already finished`,
+      )
     }
-    await notify(
-      deps,
-      input.sessionID,
-      `execute mode for ${plan.meta.id}; boulder ${boulder.status}; approval ${approval.planHash.slice(0, 16)}`,
-    )
     deps.log.debug("command.execute", { sessionID: input.sessionID, planID: plan.meta.id, planHash: plan.hash, boulder })
   })
 

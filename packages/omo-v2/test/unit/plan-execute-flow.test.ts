@@ -1,0 +1,120 @@
+import { describe, expect, test } from "bun:test"
+import { mkdtempSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { defaultConfig } from "../../src/config/defaults"
+import { createLayout } from "../../src/storage/layout"
+import { createLogger } from "../../src/log"
+import { TaskStore } from "../../src/task"
+import { registerCommands } from "../../src/commands"
+import { assertExecuteApproved, readApproval, resolvePlan } from "../../src/plan"
+import { PLAN_INSTRUCTION } from "../../src/prompt"
+import type { HostContextLike } from "../../src/host-types"
+
+const VALID_PLAN = `---
+schemaVersion: 1
+id: plan_sample
+slug: sample
+title: Sample plan
+objective: Create hello.txt
+nonGoals: []
+constraints: []
+acceptance:
+  - hello.txt exists
+risks: []
+items:
+  - id: item_1
+    title: Write hello.txt
+    description: Write hello.txt using executor
+    agent: executor
+    acceptance:
+      - hello.txt contains hi
+---
+
+- [ ] 1. Write hello.txt
+`
+
+function setup() {
+  const project = mkdtempSync(join(tmpdir(), "omo-flow-"))
+  const config = defaultConfig(project)
+  const layout = createLayout(project, config)
+  const log = createLogger()
+  const store = new TaskStore(layout, log)
+  const synthetics: string[] = []
+  const prompts: string[] = []
+  let session: { id: string; metadata: Record<string, unknown>; permissions: unknown[] } = {
+    id: "ses_main",
+    metadata: {},
+    permissions: [],
+  }
+  const ctx = {
+    session: {
+      get: async () => session,
+      update: async (input: { metadata?: Record<string, unknown>; permissions?: unknown[] }) => {
+        session = {
+          ...session,
+          ...(input.metadata ? { metadata: input.metadata } : {}),
+          ...(input.permissions ? { permissions: input.permissions } : {}),
+        }
+      },
+      synthetic: async (input: { text: string }) => {
+        synthetics.push(input.text)
+      },
+      prompt: async (input: { text: string }) => {
+        prompts.push(input.text)
+      },
+    },
+  }
+  const definitions = new Map<string, any>()
+  registerCommands(
+    { add: (definition: any) => definitions.set(definition.name, definition) },
+    {
+      ctx: ctx as unknown as HostContextLike,
+      layout,
+      config,
+      store,
+      log,
+      bootEpoch: "boot_flow",
+    },
+  )
+  return { project, layout, definitions, synthetics, prompts, session: () => session }
+}
+
+describe("plan -> execute command flow", () => {
+  test("/plan uses explore-first + on-demand interview and points to /execute without /approve", async () => {
+    const state = setup()
+    await state.definitions.get("plan").execute({
+      sessionID: "ses_main",
+      prompt: { text: "Add rate limiting" },
+      delivery: "steer",
+    })
+    expect((state.session().metadata as { omo?: { mode?: string } }).omo?.mode).toBe("plan")
+    expect(state.synthetics[0]).toContain("Explore first")
+    expect(state.synthetics[0]).toContain("Interview on demand")
+    expect(state.synthetics[0]).toContain("/execute")
+    expect(state.synthetics[0]).not.toContain("/approve")
+    expect(state.synthetics[0]).not.toContain("plan_interview")
+    expect(PLAN_INSTRUCTION).toContain("/execute")
+    expect(PLAN_INSTRUCTION).not.toContain("/approve")
+  })
+
+  test("/execute directly approves the newest plan and starts execution without requiring /approve", async () => {
+    const state = setup()
+    const planFile = join(state.layout.plans, "sample.md")
+    writeFileSync(planFile, VALID_PLAN, "utf8")
+
+    await state.definitions.get("execute").execute({
+      sessionID: "ses_main",
+      prompt: { text: "" },
+      delivery: "steer",
+    })
+
+    const plan = resolvePlan(state.layout, planFile)
+    const approval = readApproval(state.layout, plan.meta.id)
+    expect(approval?.planHash).toBe(plan.hash)
+    expect(assertExecuteApproved(state.layout, plan).planHash).toBe(plan.hash)
+    expect((state.session().metadata as { omo?: { mode?: string; planID?: string } }).omo?.mode).toBe("execute")
+    expect((state.session().metadata as { omo?: { planID?: string } }).omo?.planID).toBe("plan_sample")
+    expect(state.prompts[0]).toContain("Boulder continuation 0 for plan plan_sample.")
+  })
+})

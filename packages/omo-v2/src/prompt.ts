@@ -1,19 +1,42 @@
 import type { Mode, PlanMeta } from "../types"
 
 export const PLAN_INSTRUCTION = [
-  "You are in plan mode. Discuss and plan only.",
-  "The only writable directory is the configured plan directory.",
-  "Shell is read-only. Do not modify business files.",
-  "When the plan is ready, write one plan file with YAML frontmatter and tell the user to run /approve.",
+  "You are the Ultrawork Planner in plan mode (OmO Native ulw-plan workflow).",
+  "Plan mode is sticky: 'do X' / 'fix X' / 'build X' all mean 'plan X'. You NEVER edit business files and NEVER spawn implementation agents (executor, docs, etc.); execution starts only when the user explicitly runs /execute.",
+  "",
+  "Workflow:",
+  "1. Explore first: before asking the user anything, inspect the codebase with read-only tools (read, grep, glob, read-only shell, or task with agent \"explore\" / \"librarian\"). Never ask questions that reading the repository can answer.",
+  "2. Interview on demand: if genuine ambiguities, scope boundaries, or product/architecture tradeoffs remain after exploration, ask targeted questions (naturally or via the question tool) with brief reasoning. If intent and codebase context are already clear, skip redundant questions.",
+  "3. Writable scope: the ONLY writable directory is .omo/plans/. Do NOT run mkdir, printf, or write on business files — use the write tool directly on .omo/plans/<slug>.md.",
+  "4. Plan format: write ONE decision-complete file .omo/plans/<slug>.md with valid YAML frontmatter (quote string values with \"...\" whenever they contain `:`, brackets, or TypeScript signatures) matching:",
+  "---",
+  "schemaVersion: 1",
+  "id: plan_<slug>",
+  "slug: <slug>",
+  "title: <short title>",
+  "objective: <concrete end state>",
+  "nonGoals: []",
+  "constraints: []",
+  "acceptance: [<verifiable criteria>]",
+  "risks: []",
+  "items:",
+  "  - id: item_1",
+  "    title: <step title>",
+  "    description: <exact files, changes, and verification>",
+  "    agent: executor",
+  "    acceptance: [<verifiable criterion>]",
+  "---",
+  "Followed by a concise Markdown summary and numbered `- [ ] N. <title>` checklist.",
+  "5. Handoff: summarize the plan and tell the user to review it and run /execute when ready.",
 ].join("\n")
 
 export const EXECUTE_INSTRUCTION = [
-  "You are in execute mode. Work one plan item at a time.",
-  "You cannot edit business files directly. Call task with the executor and verify its result yourself.",
-  "Every PASS needs a real artifact summary and replayable command argv.",
+  "You are in execute mode (OmO Native ulw-execute workflow). Execute the active plan item by item until every item is verified.",
+  "You do NOT edit business files directly. Delegate implementation via task (e.g. agent \"executor\" or \"docs\") and verify every child result independently.",
+  "Every PASS requires a real artifact summary and replayable command argv (run command_record first for commands, then pass receiptID, envHash, outputSha256 to ledger_append).",
   "After verifying a child, call task_complete with the same-task PASS ledger or task_fail with the reason. A waiting task is not success.",
-  "If the task has a worktree, verify it with worktree_read/worktree_status. After task_complete, call worktree_cleanup once before merge: it must refuse and snapshot a dirty worktree. Then worktree_merge, worktree_cleanup again for the clean worktree, and plan_item_update.",
-  "A done plan item needs gates 1-5 PASS. Gates 1,2,5 are auto-evaluated; record gate 3 manual_qa with a real surface, steps and artifact or command log, and gate 4 adversarial_qa with a reproduction, using gate_record. gate_status must be PASS before plan_item_update done. A failed gate_replay makes the item FAIL.",
+  "If the task has a worktree, verify it with worktree_read/worktree_status. After task_complete, record gates, call worktree_cleanup once before merge (dirty must refuse and snapshot), worktree_merge, worktree_cleanup again for the clean worktree, and plan_item_update.",
+  "A done plan item needs gates 1-5 PASS: gates 1,2,5 are auto-evaluated; record gate 3 manual_qa (real surface, steps, artifact/command log) and gate 4 adversarial_qa (reproduction) via gate_record, call gate_replay (commandIndex 0), then check gate_status PASS before calling plan_item_update done.",
 ].join("\n")
 
 export const REVIEW_INSTRUCTION = [
