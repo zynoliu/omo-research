@@ -121,4 +121,32 @@ describe("plan -> execute command flow", () => {
     expect((state.session().metadata as { omo?: { planID?: string } }).omo?.planID).toBe("plan_sample")
     expect(state.prompts[0]).toContain("Boulder continuation 0 for plan plan_sample.")
   })
+
+  test("/plan with a new request does not pin an old plan in .omo/plans, so /execute picks the newly written plan", async () => {
+    const state = setup()
+    // Pre-existing old plan in .omo/plans
+    writeFileSync(join(state.layout.plans, "old.md"), VALID_PLAN.replace("plan_sample", "plan_old").replace("sample", "old"), "utf8")
+
+    await state.definitions.get("plan").execute({
+      sessionID: "ses_main",
+      prompt: { text: "Build a new 2D snake game" },
+      delivery: "steer",
+    })
+    const omoAfterPlan = (state.session().metadata as { omo?: { mode?: string; planID?: string; planPath?: string } }).omo
+    expect(omoAfterPlan?.mode).toBe("plan")
+    expect(omoAfterPlan?.planID).toBeUndefined()
+    expect(omoAfterPlan?.planPath).toBeUndefined()
+
+    // Model writes the new plan during /plan
+    const newPlanFile = join(state.layout.plans, "snake-new.md")
+    writeFileSync(newPlanFile, VALID_PLAN.replace("plan_sample", "plan_snake_new").replace("sample", "snake-new"), "utf8")
+
+    await state.definitions.get("execute").execute({
+      sessionID: "ses_main",
+      prompt: { text: "" },
+      delivery: "steer",
+    })
+    expect((state.session().metadata as { omo?: { planID?: string } }).omo?.planID).toBe("plan_snake_new")
+    expect(state.prompts[0]).toContain("Boulder continuation 0 for plan plan_snake_new.")
+  })
 })

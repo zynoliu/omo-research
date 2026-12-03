@@ -63,18 +63,21 @@ export function registerCommands(editor: { add: (definition: unknown) => void },
   add("plan", "Enter plan mode; explore, clarify if needed, and write one plan file.", async (input) => {
     const session = await getSession(deps.ctx, input.sessionID)
     const meta = metaOf(session)
-    const plan = meta.planPath || meta.planID ? activePlan(deps, meta) : tryNewestPlan(deps.layout)
+    const request = argsOf(input)
+    const plan = !request && (meta.planPath || meta.planID) ? activePlan(deps, meta) : undefined
     const omo = await setMode(
       deps.ctx,
       deps.layout,
       input.sessionID,
       "plan",
       {
-        ...(plan ? { planID: plan.meta.id, planPath: await planPathFor(deps.layout, plan) } : {}),
+        planID: plan ? plan.meta.id : undefined,
+        planPath: plan ? await planPathFor(deps.layout, plan) : undefined,
+        planHash: undefined,
+        approvedPlanHash: undefined,
       },
       deps.log,
     )
-    const request = argsOf(input)
     await notify(
       deps,
       input.sessionID,
@@ -138,7 +141,12 @@ export function registerCommands(editor: { add: (definition: unknown) => void },
   add("execute", "Approve and execute the active plan, starting the boulder.", async (input) => {
     const session = await getSession(deps.ctx, input.sessionID)
     const meta = metaOf(session)
-    const plan = meta.planPath || meta.planID ? activePlan(deps, meta) : requireNewestPlan(deps.layout)
+    const arg = argsOf(input)
+    const plan = arg
+      ? resolvePlan(deps.layout, arg.endsWith(".md") ? arg : undefined, arg.endsWith(".md") ? undefined : arg)
+      : meta.planPath || meta.planID
+        ? activePlan(deps, meta)
+        : requireNewestPlan(deps.layout)
     const existing = readApproval(deps.layout, plan.meta.id)
     const approval: ApprovalRecord =
       existing?.planHash === plan.hash

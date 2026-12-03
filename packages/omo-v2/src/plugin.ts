@@ -1,5 +1,5 @@
 import { Plugin } from "@opencode/plugin"
-import { join, resolve } from "node:path"
+import { join, relative, resolve } from "node:path"
 import { mkdirSync } from "node:fs"
 import { loadConfig } from "./config/load"
 import { createLayout } from "./storage/layout"
@@ -14,7 +14,8 @@ import { guardShell } from "./shell"
 import { guardWriteScopeTool, shellScopeForSession, WRITE_TOOLS } from "./write-guard"
 import { guardDocsWriteTool } from "./docs"
 import { isControlPath } from "./permissions"
-import { canonicalRoot, realOrResolved } from "./util/paths"
+import { canonicalRoot, realOrResolved, within } from "./util/paths"
+import { resolvePlan } from "./plan"
 import { metaOf } from "./host"
 import { modePermissions } from "./permissions"
 import { readQuickRecord, assertQuickScope } from "./quick"
@@ -229,7 +230,7 @@ export default Plugin.define({
       if (!decision.ok) throw new Error(`${decision.code}: ${decision.reason}`)
     })
 
-    await ctx.tool.hook("execute.after", (event: any) => {
+    await ctx.tool.hook("execute.after", async (event: any) => {
       log.debug("tool.after", {
         tool: event.tool,
         agent: event.agent,
@@ -237,6 +238,30 @@ export default Plugin.define({
         status: event.status,
         ...(event.status === "error" ? { error: errorMessage(event.error) } : {}),
       })
+      if (event.status === "error" || !WRITE_TOOLS.has(event.tool)) return
+      const input = (event.input ?? {}) as Record<string, unknown>
+      const filePath = [input.path, input.filePath, input.file].find((value) => typeof value === "string") as string | undefined
+      if (!filePath || !filePath.endsWith(".md")) return
+      const resolvedTarget = realOrResolved(layout.project, filePath)
+      if (!within(layout.plans, resolvedTarget)) return
+      try {
+        const session = await ctx.session.get({ sessionID: event.sessionID })
+        if ((session as any).parentID) return
+        const meta = metaOf(session as any)
+        if (meta.mode !== "plan") return
+        const loadedPlan = resolvePlan(layout, resolvedTarget)
+        const relPath = relative(layout.project, loadedPlan.path)
+        await ctx.session.update({
+          sessionID: event.sessionID,
+          metadata: {
+            ...((session as any).metadata ?? {}),
+            omo: { ...meta, planID: loadedPlan.meta.id, planPath: relPath },
+          },
+        })
+        log.debug("plan.bound", { sessionID: event.sessionID, planID: loadedPlan.meta.id, planPath: relPath })
+      } catch (error) {
+        log.debug("plan.bind.skip", { sessionID: event.sessionID, filePath, error: errorMessage(error) })
+      }
     })
 
     await ctx.session.hook("context", async (event: any) => {
