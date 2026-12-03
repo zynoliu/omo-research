@@ -27,6 +27,7 @@ export type AgentProfile = {
   model?: ModelRef
   fallback?: ModelRef[]
   modelLocked?: boolean
+  modelSuggested?: boolean
   system?: string
   instructions?: string | { selected: string; unselected: string }
   permissions: PermissionRule[]
@@ -40,6 +41,7 @@ export type CategoryProfile = {
   id: string
   model: ModelRef | ModelRef[]
   fallback?: ModelRef[]
+  modelSuggested?: boolean
   variant?: string
   promptAppend: string
   tools?: ToolPolicy

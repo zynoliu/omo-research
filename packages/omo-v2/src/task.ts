@@ -15,7 +15,7 @@ import type { Layout } from "./storage/layout"
 import { orphanMarkerPath, taskEventPath, taskIndexPath, taskPath } from "./storage/layout"
 import type { Logger } from "./log"
 import { getSession, isChildSession, lastAssistantText, lastAssistantUsage, metaOf } from "./host"
-import { resolveRoute } from "./router"
+import { modelKey, resolveRoute } from "./router"
 import { childPermissions } from "./permissions"
 import { assembleTaskPrompt } from "./prompt"
 import type { HostContextLike } from "./host-types"
@@ -495,6 +495,19 @@ function assertTaskWriteScope(deps: TaskDeps, record: TaskRecord): void {
   )
 }
 
+const unavailableModels = new Set<string>()
+
+export function clearUnavailableModels(): void {
+  unavailableModels.clear()
+}
+
+function isProviderOrModelFailure(detail: unknown): boolean {
+  const text = typeof detail === "string" ? detail : JSON.stringify(detail ?? "")
+  return /provider\.(quota|auth|no-route)|FreeUsageLimitError|RESOURCE_EXHAUSTED|credit_balance_exhausted|model_not_found|unsupported|status["']?:\s*(402|403|429)/i.test(
+    text,
+  )
+}
+
 export async function spawnTask(
   deps: TaskDeps,
   input: SpawnInput,
@@ -524,7 +537,16 @@ export async function spawnTask(
     if (existing) return existing
   }
 
-  const resolution = resolveRoute({ agent: input.agent, category: input.category, model: input.model }, config)
+  const resolution = resolveRoute(
+    {
+      agent: input.agent,
+      category: input.category,
+      model: input.model,
+      parentModel: parent.model,
+      unavailableModels,
+    },
+    config,
+  )
   if (resolution.agent.id === "docs" && !input.worktree && !internals?.writeScopeID)
     fail("E_DOCS_WORKTREE_REQUIRED", "docs tasks require worktree: true")
 
@@ -943,6 +965,9 @@ export async function handleChildExecution(
       truncated: text.length > 4000,
     }
   } else {
+    if (type === "failed" && record.model && isProviderOrModelFailure(errorDetail)) {
+      unavailableModels.add(modelKey(record.model))
+    }
     error = {
       code: type === "failed" ? "E_TASK_EXECUTION" : "E_TASK_INTERRUPTED",
       message: JSON.stringify(errorDetail ?? type),

@@ -15,16 +15,23 @@ export type RouteInput = {
   category?: string
   model?: string
   description?: string
+  parentModel?: ModelRef
+  unavailableModels?: Set<string>
 }
 
 export type RouteResolution = {
   agent: AgentProfile
   category?: CategoryProfile
   model: ModelRef
+  modelChain: ModelRef[]
   promptAppend: string
   tools: { allow: string[]; deny: string[] }
   writeCapable: boolean
   permissions: PermissionRule[]
+}
+
+export function modelKey(model: ModelRef): string {
+  return `${model.providerID}/${model.id}`
 }
 
 const UNIVERSAL_TOOLS = [
@@ -60,7 +67,24 @@ function matchesRequirement(model: ModelRef, requirement: string | undefined): b
   return trimmed === model.providerID || trimmed === model.id
 }
 
-function modelChain(agent: AgentProfile, category: CategoryProfile | undefined): ModelRef[] {
+function dedupeModels(models: ModelRef[]): ModelRef[] {
+  const seen = new Set<string>()
+  const out: ModelRef[] = []
+  for (const entry of models) {
+    const key = `${entry.providerID}/${entry.id}#${entry.variant ?? ""}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(entry)
+  }
+  return out
+}
+
+function modelChain(
+  agent: AgentProfile,
+  category: CategoryProfile | undefined,
+  config: PluginConfig,
+  parentModel?: ModelRef,
+): ModelRef[] {
   const categoryModels = category
     ? [
         ...(Array.isArray(category.model) ? category.model : [category.model]),
@@ -68,21 +92,40 @@ function modelChain(agent: AgentProfile, category: CategoryProfile | undefined):
       ]
     : []
   const agentModels = [agent.model, ...(agent.fallback ?? [])].filter((entry): entry is ModelRef => Boolean(entry))
-  const chain = agent.modelLocked ? [...agentModels, ...categoryModels] : [...categoryModels, ...agentModels]
-  const required = chain.filter((entry) => matchesRequirement(entry, category?.requiresModel))
+  const primary = agent.modelLocked ? [...agentModels, ...categoryModels] : [...categoryModels, ...agentModels]
+  const suggested =
+    category && !agent.modelLocked ? category.modelSuggested === true : agent.modelSuggested === true
+  const fallbackTail = [
+    config.main.model,
+    ...(config.main.fallback ?? []),
+    ...(parentModel ? [parentModel] : []),
+  ]
+  const ordered =
+    suggested && parentModel && matchesRequirement(parentModel, category?.requiresModel)
+      ? [parentModel, ...primary, ...fallbackTail]
+      : [...primary, ...fallbackTail]
+  const required = dedupeModels(ordered).filter((entry) => matchesRequirement(entry, category?.requiresModel))
   if (required.length === 0) failures.push(`no model satisfies requiresModel ${category?.requiresModel ?? ""}`)
   return required
 }
 
 const failures: string[] = []
 
-function pickModel(agent: AgentProfile, category: CategoryProfile | undefined): ModelRef {
+function pickModel(
+  agent: AgentProfile,
+  category: CategoryProfile | undefined,
+  config: PluginConfig,
+  input: RouteInput,
+): { model: ModelRef; chain: ModelRef[] } {
   failures.length = 0
-  const chain = modelChain(agent, category)
+  const chain = modelChain(agent, category, config, input.parentModel)
   if (chain.length === 0) fail("E_MODEL_UNAVAILABLE", failures[0] ?? `no model for agent ${agent.id}`)
-  const chosen = chain[0]
+  const chosen = chain.find((entry) => !input.unavailableModels?.has(modelKey(entry))) ?? chain[0]
   const variant = category?.variant ?? chosen.variant
-  return { ...chosen, ...(variant ? { variant } : {}) }
+  return {
+    model: { ...chosen, ...(variant ? { variant } : {}) },
+    chain,
+  }
 }
 
 function agentWriteCapable(agent: AgentProfile): boolean {
@@ -125,12 +168,15 @@ export function resolveRoute(input: RouteInput, config: PluginConfig): RouteReso
   ])
 
   const explicit = input.model ? parseModel(input.model) : undefined
-  const model = explicit ?? pickModel(agent, category)
+  const picked = explicit
+    ? { model: explicit, chain: [explicit, ...modelChain(agent, category, config, input.parentModel)] }
+    : pickModel(agent, category, config, input)
 
   return {
     agent,
     ...(category ? { category } : {}),
-    model,
+    model: picked.model,
+    modelChain: dedupeModels(picked.chain),
     promptAppend: category?.promptAppend ?? "",
     tools: { allow: toolSet, deny },
     writeCapable: agentWriteCapable(agent),

@@ -117,6 +117,7 @@ function normalizeAgent(id: string, raw: unknown, base: AgentProfile | undefined
     mode,
     ...(raw.hidden === undefined ? (base?.hidden === undefined ? {} : { hidden: base.hidden }) : { hidden: Boolean(raw.hidden) }),
     model,
+    ...(raw.model !== undefined ? { modelSuggested: false } : base?.modelSuggested ? { modelSuggested: true } : {}),
     ...(fallback ? { fallback } : {}),
     ...(raw.modelLocked === undefined
       ? base?.modelLocked === undefined
@@ -165,6 +166,7 @@ function normalizeCategory(id: string, raw: unknown, base: CategoryProfile | und
   return {
     id,
     model: models,
+    ...(raw.model !== undefined ? { modelSuggested: false } : base?.modelSuggested ? { modelSuggested: true } : {}),
     ...(raw.fallback === undefined
       ? base?.fallback
         ? { fallback: base.fallback }
@@ -205,8 +207,29 @@ function normalizeConfig(raw: unknown, base: PluginConfig): PluginConfig {
   for (const [id, entry] of Object.entries(categoriesRaw)) {
     categories[id] = normalizeCategory(id, entry, base.categories[id])
   }
-  const mainModelValue = isPlainObject(raw.main) && raw.main.model !== undefined ? raw.main.model : merged.main.model
+  const mainModelExplicit = isPlainObject(raw.main) && raw.main.model !== undefined
+  const mainModelValue = mainModelExplicit ? raw.main.model : merged.main.model
   const mainModel = parseModelRef(mainModelValue, "main.model")
+  if (mainModelExplicit) {
+    if (agents.main) {
+      agents.main = { ...agents.main, model: mainModel, modelSuggested: false }
+    }
+    for (const [id, agent] of Object.entries(agents)) {
+      if (id === "main" || !agent.modelSuggested) continue
+      const prev = agent.model
+      const fallback = prev ? [prev, ...(agent.fallback ?? [])] : agent.fallback
+      agents[id] = { ...agent, model: mainModel, ...(fallback ? { fallback } : {}) }
+    }
+    for (const [id, category] of Object.entries(categories)) {
+      if (!category.modelSuggested) continue
+      const prev = Array.isArray(category.model) ? category.model : [category.model]
+      categories[id] = {
+        ...category,
+        model: mainModel,
+        fallback: [...prev, ...(category.fallback ?? [])],
+      }
+    }
+  }
   const planModel =
     merged.plan.model === undefined ? undefined : parseModelRef(merged.plan.model, "plan.model")
   return {

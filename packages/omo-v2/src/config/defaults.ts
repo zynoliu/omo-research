@@ -15,7 +15,7 @@ const DEFAULT_MAIN_MODEL = model("google", "gemini-3.5-flash-lite")
 const DEFAULT_EXECUTOR_MODEL = model("google", "gemini-3.5-flash-lite")
 const DEFAULT_DEEP_MODEL = model("google", "gemini-3.6-flash")
 
-const agent = (profile: AgentProfile): AgentProfile => profile
+const agent = (profile: AgentProfile): AgentProfile => ({ modelSuggested: true, ...profile })
 
 export const defaultAgents: Record<string, AgentProfile> = {
   main: agent({
@@ -229,6 +229,7 @@ export const defaultCategories: Record<string, CategoryProfile> = {
     id: "quick",
     model: DEFAULT_EXECUTOR_MODEL,
     fallback: [DEFAULT_MAIN_MODEL],
+    modelSuggested: true,
     promptAppend: "Minimal overhead. Make the smallest change that satisfies the request and verify it once.",
     tools: { deny: ["subagent", "browser"] },
   },
@@ -236,6 +237,7 @@ export const defaultCategories: Record<string, CategoryProfile> = {
     id: "deep-low",
     model: DEFAULT_DEEP_MODEL,
     fallback: [DEFAULT_EXECUTOR_MODEL],
+    modelSuggested: true,
     promptAppend:
       "One goal, one deliverable. Settle decisions from what you read. Fix the cause, not the symptom, and verify with a real command.",
     tools: { deny: ["subagent", "browser"] },
@@ -244,6 +246,7 @@ export const defaultCategories: Record<string, CategoryProfile> = {
     id: "deep-high",
     model: DEFAULT_DEEP_MODEL,
     fallback: [DEFAULT_EXECUTOR_MODEL],
+    modelSuggested: true,
     promptAppend:
       "The central decision cannot be settled from evidence alone. Read all relevant files, name the trade-off, choose one option and record why.",
     tools: { deny: ["subagent", "browser"] },
@@ -252,6 +255,7 @@ export const defaultCategories: Record<string, CategoryProfile> = {
     id: "ultrabrain",
     model: DEFAULT_DEEP_MODEL,
     fallback: [DEFAULT_EXECUTOR_MODEL],
+    modelSuggested: true,
     promptAppend:
       "Logic-dense work. Self-refute the conclusion once, then give one recommendation with evidence.",
     tools: { deny: ["subagent", "browser"] },
@@ -260,6 +264,7 @@ export const defaultCategories: Record<string, CategoryProfile> = {
     id: "writing",
     model: DEFAULT_MAIN_MODEL,
     fallback: [DEFAULT_EXECUTOR_MODEL],
+    modelSuggested: true,
     promptAppend: "Write for the reader named in the brief. Plain words, varied sentence length, no filler.",
     tools: { deny: ["subagent", "browser"] },
   },
