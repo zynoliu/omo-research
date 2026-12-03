@@ -572,14 +572,11 @@ export async function spawnTask(
   const scope = resolveSpawnScope(deps, internalsInput, context.sessionID)
 
   const writeAgent = isWriteAgent(resolution)
-  const quick = parentMeta.quickID ? readQuickRecord(layout, parentMeta.quickID) : undefined
-  // A WriteScope authorizes non-plan work only; an unscoped spawn keeps the plan and
-  // quick gate exactly as before.
+  // A WriteScope authorizes non-plan work only; plan and review modes keep the
+  // read-only gate against unscoped write spawns, while main mode allows direct work.
   if (!scope) {
-    if (writeAgent && parentMeta.mode === "plan")
-      fail("E_PLAN_NOT_APPROVED", "plan mode cannot spawn a write agent")
-    if (writeAgent && parentMeta.mode !== "execute" && !quick && !internalsInput.dagReadOnly)
-      fail("E_PLAN_NOT_APPROVED", "spawning a write agent from main requires /quick or an approved execute plan")
+    if (writeAgent && (parentMeta.mode === "plan" || parentMeta.mode === "review"))
+      fail("E_PLAN_NOT_APPROVED", `${parentMeta.mode} mode cannot spawn a write agent`)
   }
 
   const spawnToken = randomId("spawn")

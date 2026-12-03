@@ -511,12 +511,14 @@ describe("write scope runtime layers", () => {
   test("A-WS.10: the plan gate still refuses an unscoped write spawn; a scope spawn succeeds", async () => {
     const { project } = await repo()
     const s = state(project)
+    s.sessions.get("ses_main")!.metadata = { omo: { mode: "plan" } }
     await expect(spawnTask(s.deps, spawnInput("unscoped"), { sessionID: "ses_main" })).rejects.toThrow(
       "E_PLAN_NOT_APPROVED",
     )
     expect(s.store.list()).toHaveLength(0)
     expect(s.calls.filter((call) => call.op === "create")).toHaveLength(0)
 
+    s.sessions.get("ses_main")!.metadata = { omo: { mode: "main" } }
     const { scope } = await makeScope(s, { runID: "run_gate", nodeID: "node_gate" })
     const record = await spawnTask(s.deps, spawnInput("scoped"), { sessionID: "ses_main" }, internalsOf(scope))
     expect(record.writeScopeID).toBe(scope.id)
