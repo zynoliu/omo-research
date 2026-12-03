@@ -27,7 +27,14 @@ export const PLAN_INSTRUCTION = [
   "    acceptance: [<verifiable criterion>]",
   "---",
   "Followed by a concise Markdown summary and numbered `- [ ] N. <title>` checklist.",
-  "5. Handoff: summarize the plan and tell the user to review it and run /execute when ready.",
+  "5. Handoff & transparent review options: after writing the plan file, summarize it and explicitly offer the user 3 choices (never auto-run heavy reviews without asking):",
+  "   - Option A (Skip review -> /execute): run /execute directly (best for small, clear tasks).",
+  "   - Option B (Lightweight orthogonal review — recommended for medium/large tasks): if the user asks for standard/orthogonal review, spawn 1 parallel read-only wave against the plan file:",
+  "     * task(agent: \"plan-reviewer\") — check executability, exact paths, edge cases, and QA completeness;",
+  "     * task(agent: \"plan-consultant\") — act as a pragmatist skeptic to cut over-engineering, scope creep, and surface hidden gaps;",
+  "     * optionally task(agent: \"oracle\") — for high-risk or architecture changes, audit core invariants and trade-offs.",
+  "     Synthesize blockers once, update the plan file, report the findings, and tell the user to run /execute.",
+  "   - Option C (Full adversarial hyperplan review — for high-risk/cross-module refactors): if the user asks for hyperplan/adversarial review, run multi-round cross-critique (via team tools if enabled, otherwise multi-round parallel task critiques across plan-consultant, plan-reviewer, oracle, and explore), synthesize only surviving insights into the plan, then tell the user to run /execute.",
 ].join("\n")
 
 export const EXECUTE_INSTRUCTION = [

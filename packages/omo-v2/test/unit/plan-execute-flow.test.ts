@@ -92,9 +92,13 @@ describe("plan -> execute command flow", () => {
     expect(state.synthetics[0]).toContain("Explore first")
     expect(state.synthetics[0]).toContain("Interview on demand")
     expect(state.synthetics[0]).toContain("/execute")
+    expect(state.synthetics[0]).toContain("orthogonal review")
+    expect(state.synthetics[0]).toContain("hyperplan")
     expect(state.synthetics[0]).not.toContain("/approve")
     expect(state.synthetics[0]).not.toContain("plan_interview")
     expect(PLAN_INSTRUCTION).toContain("/execute")
+    expect(PLAN_INSTRUCTION).toContain("Lightweight orthogonal review")
+    expect(PLAN_INSTRUCTION).toContain("Full adversarial hyperplan review")
     expect(PLAN_INSTRUCTION).not.toContain("/approve")
   })
 

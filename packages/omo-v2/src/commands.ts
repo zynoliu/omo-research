@@ -84,7 +84,7 @@ export function registerCommands(editor: { add: (definition: unknown) => void },
         "Follow the OmO Native ulw-plan workflow:",
         "1. Explore first (read, grep, glob, or task with agent \"explore\"). Never ask questions that reading the codebase can answer.",
         "2. Interview on demand (natural questions or the question tool) ONLY for genuine ambiguities, scope boundaries, or tradeoffs that repo exploration cannot settle. Skip redundant questions when intent is already clear.",
-        "3. When ready, write ONE plan file under .omo/plans/<slug>.md with the required YAML frontmatter (schemaVersion, id, slug, title, objective, items), then summarize the plan and tell the user to run /execute.",
+        "3. When ready, write ONE plan file under .omo/plans/<slug>.md with the required YAML frontmatter (schemaVersion, id, slug, title, objective, items), then summarize the plan and offer the user 3 choices: (A) run /execute directly, (B) run a 1-round lightweight orthogonal review (plan-reviewer + plan-consultant + optional oracle), or (C) run a full multi-round adversarial hyperplan review.",
       ].join("\n"),
     )
     deps.log.debug("command.plan", { sessionID: input.sessionID, omo, request })
