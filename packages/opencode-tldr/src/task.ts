@@ -503,7 +503,7 @@ export function clearUnavailableModels(): void {
 
 function isProviderOrModelFailure(detail: unknown): boolean {
   const text = typeof detail === "string" ? detail : JSON.stringify(detail ?? "")
-  return /provider\.(quota|auth|no-route)|FreeUsageLimitError|RESOURCE_EXHAUSTED|credit_balance_exhausted|model_not_found|unsupported|status["']?:\s*(402|403|429)/i.test(
+  return /provider\.(quota|auth|no-route)|FreeUsageLimitError|RESOURCE_EXHAUSTED|credit_balance_exhausted|credits?\s+exhausted|model_not_found|unsupported|status["']?:\s*(402|403|429)/i.test(
     text,
   )
 }
