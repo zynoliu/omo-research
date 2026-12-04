@@ -83,12 +83,17 @@ export function assembleTaskPrompt(promptAppend: string, prompt: string): string
   return [promptAppend.trim(), prompt.trim()].filter(Boolean).join("\n\n")
 }
 
-export function continuationText(plan: PlanMeta, itemID: string, count: number): string {
+export function continuationText(
+  plan: PlanMeta,
+  itemID: string,
+  count: number,
+  options: { forceWorktree?: boolean } = {},
+): string {
   const item = plan.items.find((entry) => entry.id === itemID)
   if (!item) return `Boulder continuation ${count}: plan ${plan.id} has no item ${itemID}.`
   const agent = item.agent ?? "executor"
   const category = item.category ? `, category "${item.category}"` : ""
-  const worktree = item.worktree ? ", worktree: true" : ""
+  const worktree = item.worktree || options.forceWorktree ? ", worktree: true" : ""
   return [
     `Boulder continuation ${count} for plan ${plan.id} — ${item.id}: ${item.title} (agent "${agent}"${category}${worktree}).`,
     `Task: ${item.description}`,

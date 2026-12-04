@@ -14,6 +14,7 @@ import {
   nextPlanItem,
   readApproval,
   resolvePlan,
+  selectPlanForExecute,
   writeApproval,
   writeProgress,
   type LoadedPlan,
@@ -75,6 +76,7 @@ export function registerCommands(editor: { add: (definition: unknown) => void },
         planPath: plan ? await planPathFor(deps.layout, plan) : undefined,
         planHash: undefined,
         approvedPlanHash: undefined,
+        planStartedAt: request ? Date.now() - 5 : undefined,
       },
       deps.log,
     )
@@ -133,15 +135,20 @@ export function registerCommands(editor: { add: (definition: unknown) => void },
     })
   })
 
-  add("execute", "Approve and execute the active plan, starting the boulder.", async (input) => {
+  add("execute", "Approve and execute the active plan (supports <slug|id|path> and --worktree).", async (input) => {
     const session = await getSession(deps.ctx, input.sessionID)
     const meta = metaOf(session)
-    const arg = argsOf(input)
-    const plan = arg
-      ? resolvePlan(deps.layout, arg.endsWith(".md") ? arg : undefined, arg.endsWith(".md") ? undefined : arg)
-      : meta.planPath || meta.planID
-        ? activePlan(deps, meta)
-        : requireNewestPlan(deps.layout)
+    const tokens = argsOf(input)
+      .split(/\s+/)
+      .filter(Boolean)
+    const worktreeMode = tokens.includes("--worktree")
+    const arg = tokens.filter((token) => token !== "--worktree").join(" ").trim() || undefined
+    const plan = selectPlanForExecute(deps.layout, {
+      arg,
+      sessionPlanPath: meta.planPath,
+      sessionPlanID: meta.planID,
+      planStartedAt: meta.planStartedAt,
+    })
     const existing = readApproval(deps.layout, plan.meta.id)
     const approval: ApprovalRecord =
       existing?.planHash === plan.hash
@@ -163,7 +170,7 @@ export function registerCommands(editor: { add: (definition: unknown) => void },
     progress.planHash = plan.hash
     progress.status = "executing"
     writeProgress(deps.layout, progress)
-    const boulder = acquireBoulder(deps.layout, plan, input.sessionID, deps.bootEpoch, progress)
+    const boulder = acquireBoulder(deps.layout, plan, input.sessionID, deps.bootEpoch, progress, { worktreeMode })
     await setMode(
       deps.ctx,
       deps.layout,
@@ -181,7 +188,7 @@ export function registerCommands(editor: { add: (definition: unknown) => void },
     if (first) {
       await deps.ctx.session.prompt({
         sessionID: input.sessionID,
-        text: continuationText(plan.meta, first.id, 0),
+        text: continuationText(plan.meta, first.id, 0, { forceWorktree: worktreeMode }),
         delivery: "steer",
       })
     } else {

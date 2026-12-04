@@ -72,7 +72,7 @@ opencode --standalone debug agents
 /tasks
 ```
 
-`/plan` 模式下仅 `.omo/drafts/*.md` 与 `.omo/plans/*.md` 可写，写入任何业务文件会被 `E_PLAN_MODE_READONLY` 明确拦截并提示运行 `/execute` 或 `/cancel`；同时禁止模型在聊天中直接吐出业务代码让用户复制粘贴。`/execute` 自动批准当前最新计划（不会误绑旧计划），按 `Wave` 顺序委派 `executor` 执行并在所有实现项完成后并行跑 `F1–F4` 终验波次。`/approve` 仍保留作为可选的预批准命令。
+`/plan` 模式下仅 `.omo/drafts/*.md` 与 `.omo/plans/*.md` 可写，写入任何业务文件会被 `E_PLAN_MODE_READONLY` 明确拦截并提示运行 `/execute` 或 `/cancel`；同时禁止模型在聊天中直接吐出业务代码让用户复制粘贴。`/execute` 支持直接传入 `<slug>`、`planID` 或 `.md` 路径（也支持 `--worktree` 隔离执行）；若新会话存在多份未完成计划且未指定参数会抛出 `E_PLAN_AMBIGUOUS` 提示选择，同一主工作区已有活跃计划执行时第二会话需走 `--worktree`（否则报 `E_WORKSPACE_BUSY`）。`/approve` 仍保留作为可选的预批准命令。
 
 如需使用 TUI 图形访谈表单，可通过 `/plan-form` 逐题打开七问弹窗，提交后同样写入草稿计划。
 

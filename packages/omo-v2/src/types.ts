@@ -383,6 +383,7 @@ export type Boulder = {
   resumeRequired?: boolean
   currentItemID?: string
   worktree?: string
+  worktreeMode?: boolean
   continuationCount: number
   lastContinuationAt?: string
   lastSignature?: string
@@ -461,6 +462,7 @@ export type OmoSessionMeta = {
   planPath?: string
   planHash?: string
   approvedPlanHash?: string
+  planStartedAt?: number
   category?: string
   categoryPromptAppend?: string
   categoryToolAllow?: string[]

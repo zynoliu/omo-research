@@ -1,5 +1,5 @@
 import { readdirSync, statSync } from "node:fs"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import type { ApprovalRecord, PlanMeta, PlanProgress, PlanProgressItem } from "./types"
 import { fail } from "./errors"
 import { canonicalJson, isoNow, randomId, sha256 } from "./util/json"
@@ -161,12 +161,59 @@ export function listPlans(layout: Layout): LoadedPlan[] {
 export function findPlan(layout: Layout, planID?: string): LoadedPlan {
   const plans = listPlans(layout)
   if (planID) {
-    const found = plans.find((plan) => plan.meta.id === planID || plan.meta.slug === planID)
+    const found = plans.find(
+      (plan) => plan.meta.id === planID || plan.meta.slug === planID || basename(plan.path, ".md") === planID,
+    )
     if (found) return found
     fail("E_PLAN_MISSING", `plan ${planID} not found in ${layout.plans}`)
   }
   if (plans.length === 0) fail("E_PLAN_MISSING", `no plan files in ${layout.plans}`)
   return plans[0]
+}
+
+export function listPendingPlans(layout: Layout): LoadedPlan[] {
+  return listPlans(layout).filter((plan) => {
+    const progress = readProgress(layout, plan.meta.slug)
+    if (!progress) return true
+    if (progress.status === "completed") return false
+    return Boolean(nextPlanItem(plan, progress))
+  })
+}
+
+export function selectPlanForExecute(
+  layout: Layout,
+  options: {
+    arg?: string
+    sessionPlanPath?: string
+    sessionPlanID?: string
+    planStartedAt?: number
+  } = {},
+): LoadedPlan {
+  const arg = options.arg?.trim()
+  if (arg) {
+    return resolvePlan(layout, arg.endsWith(".md") ? arg : undefined, arg.endsWith(".md") ? undefined : arg)
+  }
+  if (options.sessionPlanPath || options.sessionPlanID) {
+    return resolvePlan(layout, options.sessionPlanPath, options.sessionPlanID)
+  }
+  const pending = listPendingPlans(layout)
+  if (pending.length === 0) return requireNewestPlan(layout)
+  if (options.planStartedAt !== undefined) {
+    const createdThisTurn = pending.filter((plan) => {
+      try {
+        return statSync(plan.path).mtimeMs >= options.planStartedAt!
+      } catch {
+        return false
+      }
+    })
+    if (createdThisTurn.length > 0) return createdThisTurn[0]
+  }
+  if (pending.length === 1) return pending[0]
+  const choices = pending.map((plan) => `- ${plan.meta.slug} (${plan.meta.title})`).join("\n")
+  fail(
+    "E_PLAN_AMBIGUOUS",
+    `multiple pending plans exist; specify one with /execute <slug> (or /execute --worktree <slug>):\n${choices}`,
+  )
 }
 
 export function newestPlan(layout: Layout): LoadedPlan | undefined {

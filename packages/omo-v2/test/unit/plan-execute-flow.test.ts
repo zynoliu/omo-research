@@ -153,4 +153,54 @@ describe("plan -> execute command flow", () => {
     expect((state.session().metadata as { omo?: { planID?: string } }).omo?.planID).toBe("plan_snake_new")
     expect(state.prompts[1]).toContain("Boulder continuation 0 for plan plan_snake_new")
   })
+
+  test("/execute <slug> selects by slug, rejects ambiguous bare /execute, and guards main workspace concurrency unless --worktree is used", async () => {
+    const state = setup()
+    writeFileSync(join(state.layout.plans, "alpha.md"), VALID_PLAN.replace("plan_sample", "plan_alpha").replace("sample", "alpha"), "utf8")
+    writeFileSync(join(state.layout.plans, "beta.md"), VALID_PLAN.replace("plan_sample", "plan_beta").replace("sample", "beta"), "utf8")
+
+    // Multiple pending plans with no args in a fresh session -> E_PLAN_AMBIGUOUS
+    let ambiguousErr = ""
+    try {
+      await state.definitions.get("execute").execute({
+        sessionID: "ses_main",
+        prompt: { text: "" },
+        delivery: "steer",
+      })
+    } catch (error) {
+      ambiguousErr = error instanceof Error ? error.message : String(error)
+    }
+    expect(ambiguousErr).toContain("E_PLAN_AMBIGUOUS")
+    expect(ambiguousErr).toContain("alpha")
+    expect(ambiguousErr).toContain("beta")
+
+    // Bare slug works
+    await state.definitions.get("execute").execute({
+      sessionID: "ses_main",
+      prompt: { text: "alpha" },
+      delivery: "steer",
+    })
+    expect((state.session().metadata as { omo?: { planID?: string } }).omo?.planID).toBe("plan_alpha")
+
+    // Another session trying to run beta in main workspace -> E_WORKSPACE_BUSY
+    let busyErr = ""
+    try {
+      await state.definitions.get("execute").execute({
+        sessionID: "ses_other",
+        prompt: { text: "beta" },
+        delivery: "steer",
+      })
+    } catch (error) {
+      busyErr = error instanceof Error ? error.message : String(error)
+    }
+    expect(busyErr).toContain("E_WORKSPACE_BUSY")
+
+    // With --worktree, another session can run beta concurrently
+    await state.definitions.get("execute").execute({
+      sessionID: "ses_other",
+      prompt: { text: "--worktree beta" },
+      delivery: "steer",
+    })
+    expect(state.prompts[state.prompts.length - 1]).toContain("worktree: true")
+  })
 })

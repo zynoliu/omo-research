@@ -80,7 +80,22 @@ export function acquireBoulder(
   sessionID: string,
   bootEpoch: string,
   progress: PlanProgress,
+  options: { worktreeMode?: boolean } = {},
 ): Boulder {
+  const usesWorktree = Boolean(options.worktreeMode) || plan.meta.items.every((item) => item.worktree === true)
+  if (!usesWorktree) {
+    for (const other of listBoulders(layout)) {
+      if (other.planID === plan.meta.id) continue
+      if (other.status !== "active") continue
+      if (other.lease.sessionID === sessionID) continue
+      if (other.worktree || other.worktreeMode) continue
+      if (boulderIsStale(other, bootEpoch).stale) continue
+      fail(
+        "E_WORKSPACE_BUSY",
+        `main workspace is already leased by session ${other.lease.sessionID} for plan ${other.planID}; run /cancel there or use /execute --worktree ${plan.meta.slug}`,
+      )
+    }
+  }
   const existing = readBoulder(layout, plan.meta.id)
   if (existing) {
     const foreign = existing.status === "active" && existing.lease.sessionID !== sessionID
@@ -111,6 +126,7 @@ export function acquireBoulder(
       lease: { sessionID, bootEpoch, heartbeatAt: isoNow() },
       bootEpoch,
       resumeRequired: false,
+      ...(options.worktreeMode ? { worktreeMode: true } : {}),
       stopReason: keepCompleted ? existing.stopReason : undefined,
     }
     writeBoulder(layout, next)
@@ -131,6 +147,7 @@ export function acquireBoulder(
     lease: { sessionID, bootEpoch, heartbeatAt: now },
     bootEpoch,
     resumeRequired: false,
+    ...(options.worktreeMode ? { worktreeMode: true } : {}),
     ...(first ? { currentItemID: first.id } : {}),
     continuationCount: 0,
   }
@@ -258,7 +275,7 @@ export async function maybeContinue(
     })
     await deps.ctx.session.synthetic({
       sessionID,
-      text: continuationText(plan.meta, item.id, count),
+      text: continuationText(plan.meta, item.id, count, { forceWorktree: boulder.worktreeMode }),
       metadata: { source: "boulder", planID: plan.meta.id, itemID: item.id, signature },
     })
     deps.log.debug("boulder.continue", { ...tag, planID: plan.meta.id, itemID: item.id, count, signature })
