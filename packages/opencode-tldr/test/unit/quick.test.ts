@@ -21,7 +21,7 @@ function setup() {
 
 function commands(state: ReturnType<typeof setup>) {
   const definitions = new Map<string, any>()
-  let session: any = { id: "ses_main", parentID: null, metadata: { omo: { mode: "main" } } }
+  let session: any = { id: "ses_main", parentID: null, metadata: { tldr: { mode: "root" } } }
   const ctx = {
     session: {
       get: async () => session,
@@ -76,30 +76,30 @@ describe("quick records", () => {
 describe("quick declaration control-plane guard", () => {
   test("a dangling leaf symlink to the control plane is rejected at declaration", async () => {
     const state = setup()
-    symlinkSync(".omo/tasks/pwn.json", join(state.project, "linkfile"))
+    symlinkSync(".tldr/tasks/pwn.json", join(state.project, "linkfile"))
     await expect(quick(state, "write leaf --files linkfile")).rejects.toThrow("E_CONFIG_INVALID")
   })
 
   test("a directory symlink to the control plane is rejected at declaration", async () => {
     const state = setup()
-    symlinkSync(".omo/tasks", join(state.project, "linkdir"))
+    symlinkSync(".tldr/tasks", join(state.project, "linkdir"))
     await expect(quick(state, "write leaf --files linkdir/pwn.json")).rejects.toThrow("E_CONFIG_INVALID")
   })
 
   test("a direct control path and a plan file are rejected", async () => {
     const state = setup()
-    await expect(quick(state, "write leaf --files .omo/tasks/pwn.json")).rejects.toThrow("E_CONFIG_INVALID")
-    await expect(quick(state, "write leaf --files .omo/plans/new.md")).rejects.toThrow("E_CONFIG_INVALID")
+    await expect(quick(state, "write leaf --files .tldr/tasks/pwn.json")).rejects.toThrow("E_CONFIG_INVALID")
+    await expect(quick(state, "write leaf --files .tldr/plans/new.md")).rejects.toThrow("E_CONFIG_INVALID")
   })
 
   test("a normal declared file still enters quick and is recorded unchanged", async () => {
     const state = setup()
     const runner = await quick(state, "write hello --files hello.txt")
-    expect(runner.session().metadata.omo.mode).toBe("quick")
+    expect(runner.session().metadata.tldr.mode).toBe("quick")
     const names = readdirSync(state.layout.quick).filter((name) => name.endsWith(".json"))
     expect(names).toHaveLength(1)
     const record = readQuickRecord(state.layout, names[0].replace(/\.json$/, ""))
     expect(record?.files).toEqual(["hello.txt"])
-    expect(runner.session().metadata.omo.quickFiles).toEqual(["hello.txt"])
+    expect(runner.session().metadata.tldr.quickFiles).toEqual(["hello.txt"])
   })
 })

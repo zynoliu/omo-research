@@ -7,7 +7,7 @@
 ## 1. 临时配置与项目
 
 ```bash
-RUN=$(mktemp -d /tmp/omo-v2-smoke-XXXXXX)
+RUN=$(mktemp -d /tmp/tldr-smoke-XXXXXX)
 mkdir -p "$RUN/config" "$RUN/project"
 PLUGIN=/absolute/path/to/packages/opencode-tldr
 
@@ -15,7 +15,7 @@ cat > "$RUN/config/opencode.jsonc" <<EOF
 { "plugins": ["$PLUGIN"] }
 EOF
 
-cat > "$RUN/config/omo-v2.jsonc" <<'EOF'
+cat > "$RUN/config/tldr.jsonc" <<'EOF'
 {
   "schemaVersion": 1,
   "limits": {
@@ -34,7 +34,7 @@ printf 'fixture\n' > test.txt
 ```bash
 OPENCODE_CONFIG_DIR="$RUN/config" \
 OPENCODE_DISABLE_PROJECT_CONFIG=1 \
-OMO_V2_CONFIG_GLOBAL="$RUN/config/omo-v2.jsonc" \
+TLDR_CONFIG_GLOBAL="$RUN/config/tldr.jsonc" \
 opencode --standalone debug agents
 ```
 
@@ -43,13 +43,13 @@ opencode --standalone debug agents
 - `main` 可见（`hidden:false`，`mode:"primary"`）。
 - `build`、`plan` hidden。
 - `executor`、`explore`、`librarian`、`oracle` 存在。
-- 若 `build`/`plan` 仍可见，检查 `.omo/state/config-error.json`。
+- 若 `build`/`plan` 仍可见，检查 `.tldr/state/config-error.json`。
 
 ## 3. 计划文件
 
 ```bash
-mkdir -p .omo/plans
-cat > .omo/plans/smoke.md <<'EOF'
+mkdir -p .tldr/plans
+cat > .tldr/plans/smoke.md <<'EOF'
 ---
 schemaVersion: 1
 id: plan_smoke
@@ -82,7 +82,7 @@ EOF
 ```bash
 OPENCODE_CONFIG_DIR="$RUN/config" \
 OPENCODE_DISABLE_PROJECT_CONFIG=1 \
-OMO_V2_CONFIG_GLOBAL="$RUN/config/omo-v2.jsonc" \
+TLDR_CONFIG_GLOBAL="$RUN/config/tldr.jsonc" \
 opencode serve --port 0
 # 记录 "server listening on http://127.0.0.1:<port>" 与 "server password <pw>"
 ```
@@ -105,10 +105,10 @@ curl -s -u "$AUTH" -X POST "http://127.0.0.1:$PORT/api/experimental/session/$SID
 
 期望：
 
-- `.omo/approvals/plan_smoke.json` 存在，`planHash` 与计划 intent 匹配。
+- `.tldr/approvals/plan_smoke.json` 存在，`planHash` 与计划 intent 匹配。
 - boulder `active` 后完成；`hello.txt` 内容为 `HELLO`。
-- `.omo/ledger/smoke/item_1.1.json` 是 PASS，带 artifact summary（sha256/bytes）与命令。
-- `.omo/plans/smoke.progress.json` 的 item_1 为 done。
+- `.tldr/ledger/smoke/item_1.1.json` 是 PASS，带 artifact summary（sha256/bytes）与命令。
+- `.tldr/plans/smoke.progress.json` 的 item_1 为 done。
 
 ## 5. 审计
 
@@ -124,7 +124,7 @@ bun test/no-false-success.ts "$RUN/project" smoke
 docs 任务必须走 worktree；缺少 `worktree: true` 时返回 `E_DOCS_WORKTREE_REQUIRED`。新增一份 plan：
 
 ```bash
-cat > .omo/plans/docs-smoke.md <<'EOF'
+cat > .tldr/plans/docs-smoke.md <<'EOF'
 ---
 {
   "schemaVersion": 1,
@@ -169,14 +169,14 @@ curl -s -u "$AUTH" -X POST "http://127.0.0.1:$PORT/api/experimental/session/$SID
 
 期望：
 
-- `.omo/tasks/*.json` 有一条 `agent: "docs"`、带 `worktree` 的 TaskRecord。
+- `.tldr/tasks/*.json` 有一条 `agent: "docs"`、带 `worktree` 的 TaskRecord。
 - worktree 内 `docs/smoke.md` 存在；项目根和 worktree 内都没有 `src/escape.ts`。
 - docs child 的 context 包含 `E_PERMISSION_DENIED`，且没有 `task`/`subagent` 工具。
 - 如果 plan 配置了 `limits.verificationCommands`，docs 的 shell 只放行这些 exact argv 和只读命令；`bun run build` 返回 `E_SHELL_POLICY`。
 
 ## 7. Memory / DAG 可选冒烟
 
-在 `$RUN/config/omo-v2.jsonc` 打开对应子系统后重启 server：
+在 `$RUN/config/tldr.jsonc` 打开对应子系统后重启 server：
 
 ```jsonc
 {
@@ -190,7 +190,7 @@ curl -s -u "$AUTH" -X POST "http://127.0.0.1:$PORT/api/experimental/session/$SID
 
 ## 8. Team / TUI 可选冒烟
 
-`$RUN/config/omo-v2.jsonc` 开启 team 后重启 server：
+`$RUN/config/tldr.jsonc` 开启 team 后重启 server：
 
 ```jsonc
 {
@@ -203,7 +203,7 @@ curl -s -u "$AUTH" -X POST "http://127.0.0.1:$PORT/api/experimental/session/$SID
 - `team_send_message` 发到写成员，期望 inbox 出现文件；同 messageID 再发返回 `E_TEAM_DUPLICATE_MESSAGE`。
 - 写成员结束后 TaskRecord 只能是 `waiting`；不带 ledger 调 `task_complete` 返回 `E_EVIDENCE_MISSING`；`command_record` + `ledger_append(PASS, planItemID)` + `task_complete` 后才是 `succeeded`。
 - `/team-close` 写 `closure.json`，TeamRecord `deleted`。
-- TUI：`/omo-plan`、`/omo-ledger`、`/omo-artifacts` 打开只读 dialog，`esc` 关闭；显示的数据与 `.omo/plans`、`.omo/ledger`、artifact 文件一致。
+- TUI：`/omo-plan`、`/omo-ledger`、`/omo-artifacts` 打开只读 dialog，`esc` 关闭；显示的数据与 `.tldr/plans`、`.tldr/ledger`、artifact 文件一致。
 
 ## 9. 清理
 
@@ -213,4 +213,4 @@ kill <serve-pid>
 rm -rf "$RUN"
 ```
 
-不要在真实项目或真实 `~/.omo` 上做 smoke test；上面的 `OPENCODE_CONFIG_DIR` 与 `OMO_V2_CONFIG_GLOBAL` 保证隔离。
+不要在真实项目或真实 `~/.tldr` 上做 smoke test；上面的 `OPENCODE_CONFIG_DIR` 与 `TLDR_CONFIG_GLOBAL` 保证隔离。

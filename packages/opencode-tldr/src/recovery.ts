@@ -52,7 +52,7 @@ async function findChildBySpawnToken(
   const lookup = listHostSessions(ctx, { parentID: parentSessionID }).then(
     (children) =>
       children.find((session) => {
-        const omo = session.metadata?.omo as Record<string, unknown> | undefined
+        const omo = session.metadata?.tldr as Record<string, unknown> | undefined
         return omo?.spawnToken === spawnToken
       })?.id,
   )
@@ -68,7 +68,7 @@ async function sessionById(ctx: HostContextLike, sessionID: string): Promise<Hos
 }
 
 function omoMeta(session: HostSessionLike | undefined): Record<string, unknown> {
-  const omo = session?.metadata?.omo
+  const omo = session?.metadata?.tldr
   return omo && typeof omo === "object" ? (omo as Record<string, unknown>) : {}
 }
 

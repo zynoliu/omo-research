@@ -53,7 +53,7 @@ export function defaultSkillsDir(home = homedir()): string {
 }
 
 export function defaultOmoConfigPath(home = homedir()): string {
-  return join(home, ".omo", "tldr.jsonc")
+  return join(home, ".tldr", "tldr.jsonc")
 }
 
 export function defaultPluginEntry(): string {
@@ -235,7 +235,7 @@ export function ensureDefaultOmoConfig(omoConfigPath: string): boolean {
   "$schema": "https://opencode.ai/config.json",
   "schemaVersion": 1,
   "agents": {
-    "main": {
+    "root": {
       // Replace with your preferred provider/model ID in OpenCode
       "model": { "providerID": "google", "id": "gemini-3.5-flash-lite" }
     }
@@ -251,7 +251,7 @@ export type InstallOptions = {
   dryRun?: boolean
   uninstall?: boolean
   configPath?: string
-  omoConfigPath?: string
+  tldrConfigPath?: string
   skillsDir?: string
   pluginEntry?: string
   runner?: CommandRunner
@@ -260,7 +260,7 @@ export type InstallOptions = {
 export async function runInstaller(options: InstallOptions = {}): Promise<{ ok: boolean; warnings: string[] }> {
   const runner = options.runner ?? defaultRunner
   const configPath = options.configPath ?? defaultOpenCodeConfigPath()
-  const omoConfigPath = options.omoConfigPath ?? defaultOmoConfigPath()
+  const omoConfigPath = options.tldrConfigPath ?? defaultOmoConfigPath()
   const skillsDir = options.skillsDir ?? defaultSkillsDir()
   const pluginEntry = options.pluginEntry ?? defaultPluginEntry()
   const warnings: string[] = []
@@ -272,7 +272,7 @@ export async function runInstaller(options: InstallOptions = {}): Promise<{ ok: 
     }
     if (!options.dryRun) {
       const { backupPath } = writeOpenCodeConfigWithBackup(configPath, {
-        removePlugins: [pluginEntry, "opencode-tldr", "omo-v2"],
+        removePlugins: [pluginEntry, "opencode-tldr"],
       })
       console.log(`Removed opencode-tldr plugin from ${configPath}${backupPath ? ` (backup: ${backupPath})` : ""}`)
     } else {
@@ -324,7 +324,7 @@ export async function runInstaller(options: InstallOptions = {}): Promise<{ ok: 
     const createdOmo = ensureDefaultOmoConfig(omoConfigPath)
     console.log(`\nUpdated ${configPath}${backupPath ? ` (backup: ${backupPath})` : ""}`)
     if (createdOmo) {
-      console.log(`Created default config ${omoConfigPath} (configure agents.main.model if needed)`)
+      console.log(`Created default config ${omoConfigPath} (configure agents.root.model if needed)`)
     }
   } else {
     console.log(`\n[dry-run] Would update ${configPath} with plugin ${pluginEntry} and MCPs: ${Object.keys(mcpSet).join(", ") || "none"}`)

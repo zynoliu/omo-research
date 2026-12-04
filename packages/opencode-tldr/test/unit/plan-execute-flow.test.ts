@@ -88,12 +88,12 @@ describe("plan -> execute command flow", () => {
       prompt: { text: "Add rate limiting" },
       delivery: "steer",
     })
-    expect((state.session().metadata as { omo?: { mode?: string } }).omo?.mode).toBe("plan")
+    expect((state.session().metadata as { omo?: { mode?: string } }).tldr?.mode).toBe("plan")
     expect(state.synthetics).toHaveLength(0)
     expect(state.prompts[0]).toBe("Plan request: Add rate limiting")
     expect(PLAN_INSTRUCTION).toContain("Explore first")
     expect(PLAN_INSTRUCTION).toContain("Interview on demand")
-    expect(PLAN_INSTRUCTION).toContain(".omo/drafts/")
+    expect(PLAN_INSTRUCTION).toContain(".tldr/drafts/")
     expect(PLAN_INSTRUCTION).toContain("awaiting-approval")
     expect(PLAN_INSTRUCTION).toContain("Final Verification Wave")
     expect(PLAN_INSTRUCTION).toContain("F1. Plan compliance audit")
@@ -121,14 +121,14 @@ describe("plan -> execute command flow", () => {
     const approval = readApproval(state.layout, plan.meta.id)
     expect(approval?.planHash).toBe(plan.hash)
     expect(assertExecuteApproved(state.layout, plan).planHash).toBe(plan.hash)
-    expect((state.session().metadata as { omo?: { mode?: string; planID?: string } }).omo?.mode).toBe("execute")
-    expect((state.session().metadata as { omo?: { planID?: string } }).omo?.planID).toBe("plan_sample")
+    expect((state.session().metadata as { omo?: { mode?: string; planID?: string } }).tldr?.mode).toBe("execute")
+    expect((state.session().metadata as { omo?: { planID?: string } }).tldr?.planID).toBe("plan_sample")
     expect(state.prompts[0]).toContain("Boulder continuation 0 for plan plan_sample")
   })
 
-  test("/plan with a new request does not pin an old plan in .omo/plans, so /execute picks the newly written plan", async () => {
+  test("/plan with a new request does not pin an old plan in .tldr/plans, so /execute picks the newly written plan", async () => {
     const state = setup()
-    // Pre-existing old plan in .omo/plans
+    // Pre-existing old plan in .tldr/plans
     writeFileSync(join(state.layout.plans, "old.md"), VALID_PLAN.replace("plan_sample", "plan_old").replace("sample", "old"), "utf8")
 
     await state.definitions.get("plan").execute({
@@ -136,7 +136,7 @@ describe("plan -> execute command flow", () => {
       prompt: { text: "Build a new 2D snake game" },
       delivery: "steer",
     })
-    const omoAfterPlan = (state.session().metadata as { omo?: { mode?: string; planID?: string; planPath?: string } }).omo
+    const omoAfterPlan = (state.session().metadata as { omo?: { mode?: string; planID?: string; planPath?: string } }).tldr
     expect(omoAfterPlan?.mode).toBe("plan")
     expect(omoAfterPlan?.planID).toBeUndefined()
     expect(omoAfterPlan?.planPath).toBeUndefined()
@@ -150,7 +150,7 @@ describe("plan -> execute command flow", () => {
       prompt: { text: "" },
       delivery: "steer",
     })
-    expect((state.session().metadata as { omo?: { planID?: string } }).omo?.planID).toBe("plan_snake_new")
+    expect((state.session().metadata as { omo?: { planID?: string } }).tldr?.planID).toBe("plan_snake_new")
     expect(state.prompts[1]).toContain("Boulder continuation 0 for plan plan_snake_new")
   })
 
@@ -180,7 +180,7 @@ describe("plan -> execute command flow", () => {
       prompt: { text: "alpha" },
       delivery: "steer",
     })
-    expect((state.session().metadata as { omo?: { planID?: string } }).omo?.planID).toBe("plan_alpha")
+    expect((state.session().metadata as { omo?: { planID?: string } }).tldr?.planID).toBe("plan_alpha")
 
     // Another session trying to run beta in main workspace -> E_WORKSPACE_BUSY
     let busyErr = ""
@@ -213,7 +213,7 @@ describe("plan -> execute command flow", () => {
       prompt: { text: "sample" },
       delivery: "steer",
     })
-    const before = (state.session().metadata as { omo?: Record<string, unknown> }).omo
+    const before = (state.session().metadata as { omo?: Record<string, unknown> }).tldr
     expect(before?.mode).toBe("execute")
     expect(before?.planID).toBe("plan_sample")
 
@@ -223,8 +223,8 @@ describe("plan -> execute command flow", () => {
       delivery: "steer",
     })
 
-    const after = (state.session().metadata as { omo?: Record<string, unknown> }).omo
-    expect(after?.mode).toBe("main")
+    const after = (state.session().metadata as { omo?: Record<string, unknown> }).tldr
+    expect(after?.mode).toBe("root")
     expect(after?.planID).toBeUndefined()
     expect(after?.planPath).toBeUndefined()
     expect(after?.planHash).toBeUndefined()

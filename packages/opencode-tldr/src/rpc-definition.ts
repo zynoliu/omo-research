@@ -8,7 +8,7 @@ const sessionSchema = {
 const objectSchema = { type: "object", additionalProperties: true } as const
 
 export const OMO_RPC = {
-  id: "omo-v2",
+  id: "opencode-tldr",
   methods: {
     status: { input: sessionSchema, output: objectSchema },
     tasks: {

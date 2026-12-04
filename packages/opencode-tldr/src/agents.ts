@@ -23,10 +23,10 @@ function applyProfile(agent: any, profile: AgentProfile, config: PluginConfig, l
   if (profile.description) agent.description = profile.description
   agent.mode = profile.mode
   agent.hidden = profile.hidden ?? false
-  const model = main ? config.main.model : profile.model
+  const model = main ? config.root.model : profile.model
   if (model) agent.model = { ...model }
   else delete agent.model
-  const system = main ? (config.main.system ?? profile.system) : profile.system
+  const system = main ? (config.root.system ?? profile.system) : profile.system
   if (system) agent.system = system
   if (profile.steps) agent.steps = profile.steps
   const permissions = dedupeRules([...(profile.permissions ?? []), ...controlPathDeny(layout)])
@@ -52,14 +52,14 @@ export function applyAgentTransform(editor: AgentEditorLike, config: PluginConfi
     }
     if (!ids.has(id)) log.debug("agent.create", { id })
     editor.update(id, (agent) => {
-      applyProfile(agent, profile, config, layout, id === "main")
+      applyProfile(agent, profile, config, layout, id === "root")
     })
   }
 
   const after = editor.list().map((agent) => summarize(agent as Record<string, unknown>))
   const visiblePrimary = after.filter((agent) => agent.mode === "primary" && agent.hidden !== true).map((agent) => agent.id)
   log.debug("agent.transform", { before, after, visiblePrimary })
-  if (visiblePrimary.length !== 1 || visiblePrimary[0] !== "main") {
+  if (visiblePrimary.length !== 1 || visiblePrimary[0] !== "root") {
     log.debug("agent.transform.unexpected-primary", { visiblePrimary })
   }
 }

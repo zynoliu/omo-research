@@ -40,7 +40,7 @@ describe("TUI plan interview", () => {
     await runInterview(context)
     expect(prompts).toHaveLength(7)
     expect(prompts[0]?.title).toBe("Plan interview 1/7")
-    const plans = [...new Bun.Glob(".omo/plans/*.md").scanSync({ cwd: project })]
+    const plans = [...new Bun.Glob(".tldr/plans/*.md").scanSync({ cwd: project })]
     expect(plans.length).toBe(1)
   })
 

@@ -74,7 +74,7 @@ function setup() {
   const sessions: Record<string, FakeSession> = {
     ses_main: { id: "ses_main" },
     ses_child: { id: "ses_child", parentID: "ses_main" },
-    ses_subagent: { id: "ses_subagent", metadata: { omo: { mode: "subagent" } } },
+    ses_subagent: { id: "ses_subagent", metadata: { tldr: { mode: "subagent" } } },
   }
   const ctx = fakeHost({
     project,
@@ -296,15 +296,15 @@ describe("write scope admission guards", () => {
 })
 
 describe("write scope surface", () => {
-  test(".omo/scopes is a control path", () => {
+  test(".tldr/scopes is a control path", () => {
     const scope = setup()
-    expect(controlPathDeny(scope.layout)).toContainEqual({ action: "edit", resource: ".omo/scopes/*", effect: "deny" })
+    expect(controlPathDeny(scope.layout)).toContainEqual({ action: "edit", resource: ".tldr/scopes/*", effect: "deny" })
     expect(absoluteControlPathDeny(scope.layout)).toContainEqual({
       action: "edit",
       resource: `${scope.layout.scopes}/*`,
       effect: "deny",
     })
-    expect(isControlPath(scope.layout, ".omo/scopes/scope_x.json")).toBe(true)
+    expect(isControlPath(scope.layout, ".tldr/scopes/scope_x.json")).toBe(true)
     expect(isControlPath(scope.layout, join(scope.layout.scopes, "scope_x.json"))).toBe(true)
   })
 
@@ -312,8 +312,8 @@ describe("write scope surface", () => {
     const directory = tempDir("omo-scope-config-")
     const base = join(directory, "global.jsonc")
     const env = {
-      OMO_V2_CONFIG_GLOBAL: base,
-      OMO_V2_VERIFICATION_COMMANDS: JSON.stringify([["bun", "test"]]),
+      TLDR_CONFIG_GLOBAL: base,
+      TLDR_VERIFICATION_COMMANDS: JSON.stringify([["bun", "test"]]),
     }
     const loaded = loadConfig({ directory, env })
     expect(loaded.config.writeScope).toEqual({ enabled: true, maxTasks: 4, ttlMinutes: 120 })
@@ -326,8 +326,8 @@ describe("write scope surface", () => {
     expect(invalid({ enabled: "yes" })).toBe("E_CONFIG_INVALID")
 
     writeJsonAtomic(base, { writeScope: { maxTasks: 6, ttlMinutes: 240 } })
-    mkdirSync(join(directory, ".omo"), { recursive: true })
-    const projectFile = join(directory, ".omo", "omo-v2.jsonc")
+    mkdirSync(join(directory, ".tldr"), { recursive: true })
+    const projectFile = join(directory, ".tldr", "tldr.jsonc")
     writeFileSync(projectFile, JSON.stringify({ writeScope: { enabled: false, maxTasks: 2, ttlMinutes: 60 } }))
     const narrowed = loadConfig({ directory, env })
     expect(narrowed.config.writeScope).toEqual({ enabled: false, maxTasks: 2, ttlMinutes: 60 })

@@ -12,7 +12,7 @@ export type HostSessionApi = {
 }
 
 export function metaOf(session: HostSession | undefined): OmoSessionMeta {
-  const omo = session?.metadata?.omo
+  const omo = session?.metadata?.tldr
   return omo && typeof omo === "object" ? (omo as OmoSessionMeta) : {}
 }
 
@@ -60,7 +60,7 @@ export async function updateSessionMeta(
   permissions?: Array<{ action: string; resource: string; effect: "allow" | "deny" | "ask" }>,
 ): Promise<HostSession> {
   const session = await getSession(ctx, sessionID)
-  const metadata = { ...(session.metadata ?? {}), omo: { ...metaOf(session), ...patch } }
+  const metadata = { ...(session.metadata ?? {}), tldr: { ...metaOf(session), ...patch } }
   await ctx.session.update({ sessionID, metadata, ...(permissions ? { permissions } : {}) })
   return { ...session, metadata }
 }

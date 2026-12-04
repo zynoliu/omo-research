@@ -42,7 +42,7 @@ import type { HostContextLike } from "./host-types"
 import { isoNow } from "./util/json"
 
 export default Plugin.define({
-  id: "omo-v2",
+  id: "opencode-tldr",
   async setup(ctx) {
     const directory = canonicalRoot(ctx.location.directory)
     const controlRoot = canonicalRoot(ctx.location.project?.canonical ?? ctx.location.directory)
@@ -53,8 +53,8 @@ export default Plugin.define({
       loaded = loadConfig({ directory: controlRoot, options: ctx.options as Record<string, unknown> })
     } catch (error) {
       try {
-        mkdirSync(join(controlRoot, ".omo", "state"), { recursive: true })
-        writeJsonAtomic(join(controlRoot, ".omo", "state", "config-error.json"), {
+        mkdirSync(join(controlRoot, ".tldr", "state"), { recursive: true })
+        writeJsonAtomic(join(controlRoot, ".tldr", "state", "config-error.json"), {
           at: isoNow(),
           error: errorMessage(error),
         })
@@ -150,7 +150,7 @@ export default Plugin.define({
       const input = (event.input ?? {}) as Record<string, unknown>
       const session = await ctx.session.get({ sessionID: event.sessionID })
       const meta = metaOf(session as any)
-      const mode = meta.mode ?? "main"
+      const mode = meta.mode ?? "root"
 
       await guardDocsWriteTool({ ctx: host, layout, config: loaded.config, log }, session as any, {
         agent: typeof event.agent === "string" ? event.agent : undefined,
@@ -175,7 +175,7 @@ export default Plugin.define({
             throw new Error(`E_PERMISSION_DENIED: control plane is plugin-only: ${raw}`)
           if (mode === "plan" && !within(layout.plans, target) && !within(layout.drafts, target))
             throw new Error(
-              `E_PLAN_MODE_READONLY: plan mode is read-only (only .omo/drafts/*.md and .omo/plans/*.md are writable, cannot ${event.tool} ${raw}). Do NOT write business files or paste code snippets for the user to copy; tell the user to run /execute to implement or /cancel to exit plan mode.`,
+              `E_PLAN_MODE_READONLY: plan mode is read-only (only .tldr/drafts/*.md and .tldr/plans/*.md are writable, cannot ${event.tool} ${raw}). Do NOT write business files or paste code snippets for the user to copy; tell the user to run /execute to implement or /cancel to exit plan mode.`,
             )
           const quick = meta.quickID ? assertQuickScope(readQuickRecord(layout, meta.quickID)) : undefined
           const scope = meta.quickFiles ?? quick?.files
@@ -227,8 +227,7 @@ export default Plugin.define({
         await ctx.session.update({
           sessionID: event.sessionID,
           metadata: {
-            ...((session as any).metadata ?? {}),
-            omo: { ...meta, planID: loadedPlan.meta.id, planPath: relPath },
+            ...((session as any).metadata ?? {}), tldr: { ...meta, planID: loadedPlan.meta.id, planPath: relPath },
           },
         })
         log.debug("plan.bound", { sessionID: event.sessionID, planID: loadedPlan.meta.id, planPath: relPath })
@@ -250,7 +249,7 @@ export default Plugin.define({
           event.system.push({ type: "text", text: compiled.block })
           await ctx.session.update({
             sessionID: event.sessionID,
-            metadata: { ...((session as any).metadata ?? {}), omo: { ...meta, memoryCommit: headKey } },
+            metadata: { ...((session as any).metadata ?? {}), tldr: { ...meta, memoryCommit: headKey } },
           })
           log.debug("memory.context.injected", { sessionID: event.sessionID, bytes: Buffer.byteLength(compiled.block), heads: compiled.heads.length })
         }
@@ -281,12 +280,12 @@ export default Plugin.define({
         ) {
           await ctx.session.update({
             sessionID: event.sessionID,
-            metadata: { ...((session as any).metadata ?? {}), omo: childMeta },
+            metadata: { ...((session as any).metadata ?? {}), tldr: childMeta },
           })
         }
         return
       }
-      const mode = meta.mode ?? "main"
+      const mode = meta.mode ?? "root"
       if (loaded.config.memory.enabled) {
         try {
           const recalled = await autoRecall(memoryDeps, {
@@ -312,7 +311,7 @@ export default Plugin.define({
       }
       await ctx.session.update({
         sessionID: event.sessionID,
-        metadata: { ...((session as any).metadata ?? {}), omo: { ...meta, mode } },
+        metadata: { ...((session as any).metadata ?? {}), tldr: { ...meta, mode } },
         permissions: modePermissions(mode, layout, meta.quickFiles),
       })
       log.debug("session.permissions.applied", { sessionID: event.sessionID, mode })
@@ -411,7 +410,7 @@ export default Plugin.define({
               try {
                 const session = await host.session.get({ sessionID: data.sessionID })
                 if (!(session as any).parentID && metaOf(session as any).mode === "quick") {
-                  await setMode(host, layout, data.sessionID, "main", { quickID: undefined, quickFiles: undefined }, log)
+                  await setMode(host, layout, data.sessionID, "root", { quickID: undefined, quickFiles: undefined }, log)
                   log.debug("quick.auto_main", { sessionID: data.sessionID, event: event.type })
                 }
               } catch (error) {

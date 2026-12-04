@@ -573,7 +573,7 @@ export async function spawnTask(
 
   const writeAgent = isWriteAgent(resolution)
   // A WriteScope authorizes non-plan work only; plan and review modes keep the
-  // read-only gate against unscoped write spawns, while main mode allows direct work.
+  // read-only gate against unscoped write spawns, while root mode allows direct work.
   if (!scope) {
     if (writeAgent && (parentMeta.mode === "plan" || parentMeta.mode === "review"))
       fail("E_PLAN_NOT_APPROVED", `${parentMeta.mode} mode cannot spawn a write agent`)
@@ -601,8 +601,7 @@ export async function spawnTask(
       title: input.description,
       agent: resolution.agent.id,
       model: resolution.model,
-      metadata: {
-        omo: {
+      metadata: { tldr: {
           mode: "subagent",
           taskID: record.id,
           spawnToken,
@@ -624,7 +623,7 @@ export async function spawnTask(
       permissions: childPermissions(
         resolution.permissions,
         layout,
-        parentMeta.mode ?? "main",
+        parentMeta.mode ?? "root",
         resolution.tools.allow,
         parentMeta.mode === "quick" ? parentMeta.quickFiles : undefined,
         scope?.worktree,

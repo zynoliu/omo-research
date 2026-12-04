@@ -1,4 +1,4 @@
-export type Mode = "main" | "plan" | "execute" | "review" | "quick"
+export type Mode = "root" | "plan" | "execute" | "review" | "quick"
 
 export type ModelRef = {
   providerID: string
@@ -67,7 +67,7 @@ export type PluginConfig = {
     maxTaskRecords: number
     maxArtifactBytes: number
   }
-  main: {
+  root: {
     model: ModelRef
     fallback?: ModelRef[]
     system?: string

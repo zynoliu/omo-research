@@ -31,7 +31,7 @@ export async function setMode(
   const permissions = modePermissions(mode, layout, omo.quickFiles)
   await ctx.session.update({
     sessionID,
-    metadata: { ...(session.metadata ?? {}), omo },
+    metadata: { ...(session.metadata ?? {}), tldr: omo },
     permissions,
   })
   writeJsonAtomic(modePath(layout, sessionID), {
@@ -52,5 +52,5 @@ export async function setMode(
 
 export async function readMode(ctx: ModeContext, sessionID: string): Promise<Mode> {
   const session = await getSession(ctx, sessionID)
-  return metaOf(session).mode ?? "main"
+  return metaOf(session).mode ?? "root"
 }

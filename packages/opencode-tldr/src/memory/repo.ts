@@ -113,7 +113,7 @@ export async function ensureRepo(deps: MemoryDeps, store: MemoryStore): Promise<
   writeFileSync(join(store.repo, ".gitignore"), "runtime/\n*.tmp\n.DS_Store\n", { mode: 0o600 })
   writeFileSync(
     join(store.repo, "README.md"),
-    "# omo memory\n\nThis repository is written by the omo-v2 memory tools. Each write is one commit; committed HEAD is authoritative.\n",
+    "# omo memory\n\nThis repository is written by the opencode-tldr memory tools. Each write is one commit; committed HEAD is authoritative.\n",
     { mode: 0o600 },
   )
   await gitOrFail(store.repo, ["add", ".gitignore", "README.md"], "memory repo add")
@@ -133,7 +133,7 @@ function ensureRepoExcludes(repo: string): void {
   const current = existsSync(path) ? readFileSync(path, "utf8") : ""
   const lines = new Set(current.split("\n").map((line) => line.trim()).filter(Boolean))
   let changed = false
-  for (const entry of [".omo/", "runtime/"]) {
+  for (const entry of [".tldr/", "runtime/"]) {
     if (lines.has(entry)) continue
     lines.add(entry)
     changed = true
@@ -144,12 +144,12 @@ function ensureRepoExcludes(repo: string): void {
 async function ensureProjectIgnored(project: string): Promise<void> {
   const gitDir = existsSync(join(project, ".git"))
   if (!gitDir) return
-  const check = await git(project, ["check-ignore", "-q", ".omo/memory/repo"])
+  const check = await git(project, ["check-ignore", "-q", ".tldr/memory/repo"])
   if (check.code === 0) return
   if (check.code !== 1) return
   const path = join(project, ".gitignore")
   const current = existsSync(path) ? readFileSync(path, "utf8") : ""
-  const entry = ".omo/memory/\n"
+  const entry = ".tldr/memory/\n"
   if (current.includes(entry.trim())) return
   appendFileSync(path, `${current && !current.endsWith("\n") ? "\n" : ""}${entry}`, { mode: 0o600 })
 }

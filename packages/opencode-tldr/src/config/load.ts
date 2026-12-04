@@ -207,25 +207,25 @@ function normalizeConfig(raw: unknown, base: PluginConfig): PluginConfig {
   for (const [id, entry] of Object.entries(categoriesRaw)) {
     categories[id] = normalizeCategory(id, entry, base.categories[id])
   }
-  const mainModelExplicit = isPlainObject(raw.main) && raw.main.model !== undefined
-  const mainModelValue = mainModelExplicit ? raw.main.model : merged.main.model
-  const mainModel = parseModelRef(mainModelValue, "main.model")
-  if (mainModelExplicit) {
-    if (agents.main) {
-      agents.main = { ...agents.main, model: mainModel, modelSuggested: false }
+  const rootModelExplicit = isPlainObject(raw.root) && raw.root.model !== undefined
+  const rootModelValue = rootModelExplicit ? raw.root.model : merged.root.model
+  const rootModel = parseModelRef(rootModelValue, "root.model")
+  if (rootModelExplicit) {
+    if (agents.root) {
+      agents.root = { ...agents.root, model: rootModel, modelSuggested: false }
     }
     for (const [id, agent] of Object.entries(agents)) {
-      if (id === "main" || !agent.modelSuggested) continue
+      if (id === "root" || !agent.modelSuggested) continue
       const prev = agent.model
       const fallback = prev ? [prev, ...(agent.fallback ?? [])] : agent.fallback
-      agents[id] = { ...agent, model: mainModel, ...(fallback ? { fallback } : {}) }
+      agents[id] = { ...agent, model: rootModel, ...(fallback ? { fallback } : {}) }
     }
     for (const [id, category] of Object.entries(categories)) {
       if (!category.modelSuggested) continue
       const prev = Array.isArray(category.model) ? category.model : [category.model]
       categories[id] = {
         ...category,
-        model: mainModel,
+        model: rootModel,
         fallback: [...prev, ...(category.fallback ?? [])],
       }
     }
@@ -235,12 +235,12 @@ function normalizeConfig(raw: unknown, base: PluginConfig): PluginConfig {
   return {
     ...merged,
     schemaVersion: 1,
-    main: {
-      ...merged.main,
-      model: mainModel,
-      ...(merged.main.fallback === undefined
+    root: {
+      ...merged.root,
+      model: rootModel,
+      ...(merged.root.fallback === undefined
         ? {}
-        : { fallback: normalizeModelList(merged.main.fallback, "main.fallback") }),
+        : { fallback: normalizeModelList(merged.root.fallback, "root.fallback") }),
     },
     plan: {
       ...merged.plan,
@@ -255,7 +255,7 @@ function assertProjectNarrowing(projectRaw: unknown, effectiveBeforeProject: Plu
   if (!isPlainObject(projectRaw)) fail("E_CONFIG_INVALID", "project config must be an object")
   const widen = (message: string) => fail("E_CONFIG_PROJECT_WIDEN", message)
 
-  for (const key of ["main", "plan"] as const) {
+  for (const key of ["root", "plan"] as const) {
     if (isPlainObject(projectRaw[key])) {
       const section = projectRaw[key] as Record<string, unknown>
       if (section.model !== undefined) widen(`project config cannot set ${key}.model`)
@@ -411,25 +411,25 @@ function assertProjectNarrowing(projectRaw: unknown, effectiveBeforeProject: Plu
 
 function envOverrides(env: Record<string, string | undefined>): Record<string, unknown> {
   const patch: Record<string, unknown> = {}
-  if (env.OMO_V2_PROFILE) patch.profile = env.OMO_V2_PROFILE
-  if (env.OMO_V2_MAIN_MODEL) patch.main = { model: env.OMO_V2_MAIN_MODEL }
-  if (env.OMO_V2_PLAN_DIR) patch.plan = { planDir: env.OMO_V2_PLAN_DIR }
-  if (env.OMO_V2_REQUIRE_APPROVAL) patch.plan = { ...(patch.plan as object), requireApproval: env.OMO_V2_REQUIRE_APPROVAL === "true" }
-  if (env.OMO_V2_STORAGE_ROOT) patch.storage = { root: env.OMO_V2_STORAGE_ROOT }
-  if (env.OMO_V2_MAX_CONTINUATIONS) patch.limits = { maxContinuations: Number(env.OMO_V2_MAX_CONTINUATIONS) }
-  if (env.OMO_V2_SUBAGENT_DEPTH) patch.limits = { ...(patch.limits as object), subagentDepth: Number(env.OMO_V2_SUBAGENT_DEPTH) }
-  if (env.OMO_V2_VERIFICATION_COMMANDS) {
+  if (env.TLDR_PROFILE) patch.profile = env.TLDR_PROFILE
+  if (env.TLDR_MAIN_MODEL) patch.main = { model: env.TLDR_MAIN_MODEL }
+  if (env.TLDR_PLAN_DIR) patch.plan = { planDir: env.TLDR_PLAN_DIR }
+  if (env.TLDR_REQUIRE_APPROVAL) patch.plan = { ...(patch.plan as object), requireApproval: env.TLDR_REQUIRE_APPROVAL === "true" }
+  if (env.TLDR_STORAGE_ROOT) patch.storage = { root: env.TLDR_STORAGE_ROOT }
+  if (env.TLDR_MAX_CONTINUATIONS) patch.limits = { maxContinuations: Number(env.TLDR_MAX_CONTINUATIONS) }
+  if (env.TLDR_SUBAGENT_DEPTH) patch.limits = { ...(patch.limits as object), subagentDepth: Number(env.TLDR_SUBAGENT_DEPTH) }
+  if (env.TLDR_VERIFICATION_COMMANDS) {
     let parsed: unknown
     try {
-      parsed = JSON.parse(env.OMO_V2_VERIFICATION_COMMANDS)
+      parsed = JSON.parse(env.TLDR_VERIFICATION_COMMANDS)
     } catch (error) {
-      fail("E_CONFIG_INVALID", `OMO_V2_VERIFICATION_COMMANDS is not valid JSON: ${String(error)}`)
+      fail("E_CONFIG_INVALID", `TLDR_VERIFICATION_COMMANDS is not valid JSON: ${String(error)}`)
     }
-    if (!Array.isArray(parsed)) fail("E_CONFIG_INVALID", "OMO_V2_VERIFICATION_COMMANDS must be a JSON array")
+    if (!Array.isArray(parsed)) fail("E_CONFIG_INVALID", "TLDR_VERIFICATION_COMMANDS must be a JSON array")
     const commands = parsed.map((entry) => {
       const argv = Array.isArray(entry) ? entry : isPlainObject(entry) ? entry.argv : undefined
       if (!Array.isArray(argv) || argv.length === 0 || argv.some((part) => typeof part !== "string"))
-        fail("E_CONFIG_INVALID", "OMO_V2_VERIFICATION_COMMANDS entries must be string arrays")
+        fail("E_CONFIG_INVALID", "TLDR_VERIFICATION_COMMANDS entries must be string arrays")
       return { argv: argv as string[] }
     })
     patch.limits = { ...(patch.limits as object), verificationCommands: commands }
@@ -542,18 +542,8 @@ export function loadConfig(input: LoadConfigInput): LoadedConfig {
   const sources: ConfigSource[] = ["defaults"]
   let config = defaultConfig(directory)
 
-  const defaultGlobal = existsSync(join(homedir(), ".omo", "tldr.jsonc"))
-    ? join(homedir(), ".omo", "tldr.jsonc")
-    : existsSync(join(homedir(), ".omo", "omo-v2.jsonc"))
-      ? join(homedir(), ".omo", "omo-v2.jsonc")
-      : join(homedir(), ".omo", "tldr.jsonc")
-  const defaultProject = existsSync(join(directory, ".omo", "tldr.jsonc"))
-    ? join(directory, ".omo", "tldr.jsonc")
-    : existsSync(join(directory, ".omo", "omo-v2.jsonc"))
-      ? join(directory, ".omo", "omo-v2.jsonc")
-      : join(directory, ".omo", "tldr.jsonc")
-  const globalPath = env.TLDR_CONFIG_GLOBAL ?? env.OMO_V2_CONFIG_GLOBAL ?? defaultGlobal
-  const projectPath = env.TLDR_CONFIG_PROJECT ?? env.OMO_V2_CONFIG_PROJECT ?? defaultProject
+  const globalPath = env.TLDR_CONFIG_GLOBAL ?? join(homedir(), ".tldr", "tldr.jsonc")
+  const projectPath = env.TLDR_CONFIG_PROJECT ?? join(directory, ".tldr", "tldr.jsonc")
 
   const globalRaw = readOptionalJsonc(globalPath, env)
   if (globalRaw !== undefined) {

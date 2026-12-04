@@ -102,7 +102,7 @@ function fakeCtx(session: HostSessionLike) {
 function sessionFor(planID: string | undefined, mode: string = "execute"): HostSessionLike {
   return {
     id: SESSION,
-    metadata: { omo: { ...(mode ? { mode } : {}), ...(planID ? { planID } : {}) } },
+    metadata: { tldr: { ...(mode ? { mode } : {}), ...(planID ? { planID } : {}) } },
   }
 }
 

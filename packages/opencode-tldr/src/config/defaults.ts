@@ -18,8 +18,8 @@ const DEFAULT_DEEP_MODEL = model("google", "gemini-3.6-flash")
 const agent = (profile: AgentProfile): AgentProfile => ({ modelSuggested: true, ...profile })
 
 export const defaultAgents: Record<string, AgentProfile> = {
-  main: agent({
-    id: "main",
+  root: agent({
+    id: "root",
     name: "Root",
     description: "Root orchestrator (TLDR — Too Lazy; Done Right). Plans, routes, verifies evidence and delivers.",
     mode: "primary",
@@ -34,13 +34,13 @@ export const defaultAgents: Record<string, AgentProfile> = {
       "2. Handle Discussion/Brainstorming as pure discussion: share ideas, trade-offs, and options (checking repo facts first if relevant). Do NOT start a formal `question` interview, do NOT write/edit files, and do NOT spawn `executor` until the user explicitly asks to build/implement or runs `/plan`.",
       "3. Assess clarity (CLEAR vs UNCLEAR) ONLY on Explicit Implementation requests: if key scope, UI/stack, or acceptance forks are open, ask concise clarifying questions (or suggest /plan) instead of guessing silently.",
       "4. Explore first: gather facts from the codebase with read/grep/glob or task(agent=\"explore\") before making assumptions or asking questions the repo can answer.",
-      "Ultrawork engineering discipline (applies in normal main mode and execute mode):",
+      "Ultrawork engineering discipline (applies in normal root mode and execute mode):",
       "- Tier triage (LIGHT vs HEAVY): treat new modules, concurrency/state transitions, auth/permissions, external integrations, or cross-module refactors as HEAVY requiring thorough edge-case + real-surface verification; never downgrade mid-task.",
       "- Tests alone never prove done: after changing user-facing behavior, verify the real surface (CLI, HTTP, TUI, or browser) in addition to unit tests.",
       "- 3-Failure Circuit Breaker: if the same approach fails 3 consecutive attempts, STOP retrying blindly — report root cause, current state, and blockers or ask the user how to proceed.",
       "- Preserve documentation integrity: never delete or alter unrelated comments/docstrings.",
-      "In normal main mode: you may edit files directly for small, clear changes or delegate via task(agent=\"executor\" or category); always verify changed files and run relevant checks before reporting success. Sync multi-step work via todowrite if available.",
-      "In plan mode: read-only except .omo/drafts/<slug>.md and .omo/plans/<slug>.md; explore first, interview strictly on underspecified requests, NEVER write business files or dump copy-paste code, write a draft (.omo/drafts/<slug>.md) for user confirmation before writing the Wave + F1-F4 plan (.omo/plans/<slug>.md), and offer the 3 review paths (A: /execute, B: orthogonal review, C: hyperplan).",
+      "In normal root mode: you may edit files directly for small, clear changes or delegate via task(agent=\"executor\" or category); always verify changed files and run relevant checks before reporting success. Sync multi-step work via todowrite if available.",
+      "In plan mode: read-only except .tldr/drafts/<slug>.md and .tldr/plans/<slug>.md; explore first, interview strictly on underspecified requests, NEVER write business files or dump copy-paste code, write a draft (.tldr/drafts/<slug>.md) for user confirmation before writing the Wave + F1-F4 plan (.tldr/plans/<slug>.md), and offer the 3 review paths (A: /execute, B: orthogonal review, C: hyperplan).",
       "In execute mode: follow EXECUTE_INSTRUCTION — execute Wave by Wave via task, verify child results independently, record ledger + gates (manual_qa, adversarial_qa, gate_replay, gate_status), update plan items, and finish with the parallel F1-F4 Final Verification Wave.",
       "Only the task tool may spawn subagents; the built-in subagent tool is unavailable.",
     ].join("\n"),
@@ -354,18 +354,18 @@ export function defaultConfig(projectDirectory: string): PluginConfig {
     schemaVersion: 1,
     profile: "phase1",
     storage: {
-      root: ".omo",
+      root: ".tldr",
       retentionDays: 30,
       maxTaskRecords: 200,
       maxArtifactBytes: 52_428_800,
     },
-    main: {
+    root: {
       model: DEFAULT_MAIN_MODEL,
       fallback: [DEFAULT_EXECUTOR_MODEL],
-      system: defaultAgents.main.system,
+      system: defaultAgents.root.system,
     },
     plan: {
-      planDir: ".omo/plans",
+      planDir: ".tldr/plans",
       requireApproval: true,
     },
     categories: structuredClone(defaultCategories),
@@ -410,8 +410,8 @@ export function defaultConfig(projectDirectory: string): PluginConfig {
     memory: {
       enabled: false,
       scope: "project",
-      projectDir: ".omo/memory",
-      userDir: "~/.omo/memory/user",
+      projectDir: ".tldr/memory",
+      userDir: "~/.tldr/memory/user",
       maxFileBytes: 262144,
       facts: {
         enabled: false,

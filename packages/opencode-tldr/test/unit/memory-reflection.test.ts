@@ -19,7 +19,7 @@ import { finalizeFactsTask, sanitizeConversation, startFactsRun } from "../../sr
 import { memoryWorktreeRegistryPath } from "../../src/memory/worktree-registry"
 
 const HOME_OVERRIDE = mkdtempSync(join(tmpdir(), "omo-memory-worktrees-"))
-process.env.OMO_V2_MEMORY_WORKTREE_ROOT = HOME_OVERRIDE
+process.env.TLDR_MEMORY_WORKTREE_ROOT = HOME_OVERRIDE
 
 function project(): string {
   const root = mkdtempSync(join(tmpdir(), "omo-memory-reflect-"))
@@ -33,9 +33,9 @@ function fakeHost(root: string) {
   sessions.set("ses_main", {
     id: "ses_main",
     parentID: null,
-    agent: "main",
+    agent: "root",
     location: { directory: root },
-    metadata: { omo: { mode: "main" } },
+    metadata: { tldr: { mode: "root" } },
   })
   const ctx: any = {
     location: { directory: root, project: { id: "prj_mem", directory: root, canonical: canonicalRoot(root) } },
@@ -181,18 +181,18 @@ describe("memory reflection worktree and scope", () => {
     expect(scope?.worktree).toBe(canonicalRoot(run.worktree as string))
     const child = [...state.host.sessions.values()].find((session) => session.parentID === "ses_main")
     expect(canonicalRoot(child.location.directory)).toBe(canonicalRoot(run.worktree as string))
-    expect(child.metadata.omo.writeScopeID).toBe(run.writeScopeID)
+    expect(child.metadata.tldr.writeScopeID).toBe(run.writeScopeID)
     const repoLayout = createLayout(memoryStores(state.memoryDeps)[0].repo, state.config)
     const mirrored = writeScopeForSession(
       { ctx: state.deps.ctx, layout: repoLayout, config: state.config, log: state.log },
       child,
-      child.metadata.omo,
+      child.metadata.tldr,
     )
     expect(mirrored?.id).toBe(run.writeScopeID)
     mkdirSync(join(run.worktree as string, "reference/projects"), { recursive: true })
     writeFileSync(
       join(run.worktree as string, "reference/projects/test.md"),
-      "---\ndescription: \"The project test command is bun test\"\nkind: project\n---\nRun bun test from packages/omo-v2.\n",
+      "---\ndescription: \"The project test command is bun test\"\nkind: project\n---\nRun bun test from packages/opencode-tldr.\n",
     )
     await markWaiting(state, run.taskID as string)
     const finalized = await finalizeReflection(state.deps, run.id)

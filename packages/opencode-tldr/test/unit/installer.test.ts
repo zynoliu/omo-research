@@ -76,7 +76,7 @@ describe("installer version and selection", () => {
   })
 
   test("default catalog selects all items and parseToggleInput unchecks by index", () => {
-    expect(defaultAgents.main.name).toBe("Root")
+    expect(defaultAgents.root.name).toBe("Root")
     expect(MCP_CATALOG.every((item) => item.defaultSelected)).toBe(true)
     expect(SKILL_CATALOG.every((item) => item.defaultSelected)).toBe(true)
     expect(SKILL_CATALOG.some((item) => item.id === "onboarding")).toBe(false)
@@ -95,9 +95,9 @@ describe("installer end-to-end with mocked runner", () => {
   test("installs available MCPs, skips missing-dep MCPs with warning, backs up config, and uninstalls cleanly", async () => {
     const dir = mkdtempSync(join(tmpdir(), "omo-installer-"))
     const configPath = join(dir, "opencode.jsonc")
-    const omoConfigPath = join(dir, ".omo", "tldr.jsonc")
+    const omoConfigPath = join(dir, ".tldr", "tldr.jsonc")
     const skillsDir = join(dir, "skills")
-    const pluginEntry = "/tmp/omo-v2/src/plugin.ts"
+    const pluginEntry = "/tmp/opencode-tldr/src/plugin.ts"
 
     writeFileSync(configPath, `{\n  // keep me\n  "plugin": ["existing-plugin"]\n}\n`, "utf8")
 
@@ -130,7 +130,7 @@ describe("installer end-to-end with mocked runner", () => {
     const res = await runInstaller({
       yes: true,
       configPath,
-      omoConfigPath,
+      tldrConfigPath: omoConfigPath,
       skillsDir,
       pluginEntry,
       runner,

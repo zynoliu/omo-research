@@ -356,7 +356,7 @@ export function registerTools(editor: ToolEditorLike, deps: ToolDeps): void {
         fail("E_TASK_STATE", `worktree_cleanup requires a terminal task; task ${taskID} is ${record.status}`)
       if (!record.worktree) fail("E_TASK_STATE", `task ${taskID} has no worktree`)
       const status = await worktreeStatus(record.worktree)
-      const worktreeOmo = existsSync(join(record.worktree, ".omo"))
+      const worktreeOmo = existsSync(join(record.worktree, ".tldr"))
       if (record.status === "succeeded" && !record.worktreeMergedAt) {
         const snapshot = snapshotWorktree(deps.layout, taskID, record.worktree, status, ".not-merged")
         const output = { taskID, worktree: record.worktree, removed: false, dirty: status.dirty, reason: "not_merged", snapshot, worktreeOmo }
@@ -409,7 +409,7 @@ export function registerTools(editor: ToolEditorLike, deps: ToolDeps): void {
       context: any,
     ) => {
       const session = await getSession(deps.ctx, context.sessionID)
-      const agent = session.agent ?? "main"
+      const agent = session.agent ?? "root"
       if (!["code-reviewer", "qa", "gate"].includes(agent))
         fail("E_PERMISSION_DENIED", `review_report is not available to ${agent}`)
       if (input.taskID && !deps.store.read(input.taskID)) fail("E_TASK_NOT_FOUND", input.taskID)
@@ -625,7 +625,7 @@ export function registerTools(editor: ToolEditorLike, deps: ToolDeps): void {
     name: "plan_interview",
     options: { codemode: false },
     description:
-      "Main-only, plan mode: turn the seven interview answers into a draft plan under .omo/plans with a stable planHash. It does not approve or execute the plan.",
+      "Main-only, plan mode: turn the seven interview answers into a draft plan under .tldr/plans with a stable planHash. It does not approve or execute the plan.",
     input: Schema.Struct({
       answers: Schema.Struct({
         goal: Schema.String,
@@ -707,13 +707,13 @@ export function registerTools(editor: ToolEditorLike, deps: ToolDeps): void {
       const meta = metaOf(session)
       const tasks = deps.store.list()
       const output = {
-        plugin: "omo-v2",
+        plugin: "opencode-tldr",
         bootEpoch: deps.bootEpoch,
         project: deps.layout.project,
         layout: deps.layout,
         sources: deps.sources,
         files: deps.files,
-        mode: meta.mode ?? "main",
+        mode: meta.mode ?? "root",
         planID: meta.planID ?? null,
         verificationCommands: deps.config.limits.verificationCommands,
         agents: Object.keys(deps.config.agents),

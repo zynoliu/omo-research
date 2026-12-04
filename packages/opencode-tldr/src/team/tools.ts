@@ -134,7 +134,7 @@ export function registerTeamTools(editor: { add: (tool: Record<string, unknown>)
     name: "team_prune",
     options: { codemode: false },
     description:
-      "Main-only: archive deleted (or failed/orphaned with includeFailed/force) team run directories into .omo/team/archive/ and remove their run folders. Preserves teams with unread messages unless force is true.",
+      "Main-only: archive deleted (or failed/orphaned with includeFailed/force) team run directories into .tldr/team/archive/ and remove their run folders. Preserves teams with unread messages unless force is true.",
     input: Schema.Struct({
       teamRunID: Schema.optional(Schema.String),
       includeFailed: Schema.optional(Schema.Boolean),

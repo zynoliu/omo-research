@@ -2,7 +2,7 @@ export const NO_PLAN = "No plan. Run /plan."
 export const NO_LEDGER = "No evidence yet."
 export const NO_ARTIFACTS = "No artifacts."
 export const NO_TEAMS = "No teams. Run /team."
-export const RPC_UNAVAILABLE = "omo-v2 RPC unavailable: "
+export const RPC_UNAVAILABLE = "opencode-tldr RPC unavailable: "
 export const NO_SESSION = "Open a session first, then run this command."
 export const DEFAULT_PAGE_SIZE = 18
 

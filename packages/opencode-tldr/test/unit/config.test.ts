@@ -22,9 +22,9 @@ describe("config loading", () => {
     const loaded = loadConfig({
       directory,
       env: {
-        OMO_V2_CONFIG_GLOBAL: join(directory, "missing-global.jsonc"),
-        OMO_V2_VERIFICATION_COMMANDS: VERIFY,
-        OMO_V2_PROFILE: "env-profile",
+        TLDR_CONFIG_GLOBAL: join(directory, "missing-global.jsonc"),
+        TLDR_VERIFICATION_COMMANDS: VERIFY,
+        TLDR_PROFILE: "env-profile",
       },
     })
     expect(loaded.config.profile).toBe("env-profile")
@@ -36,16 +36,16 @@ describe("config loading", () => {
     const directory = project()
     const globalPath = join(directory, "global.jsonc")
     writeJsonc(globalPath, { profile: "global", limits: { verificationCommands: [{ argv: ["bun", "test"] }] } })
-    mkdirSync(join(directory, ".omo"), { recursive: true })
+    mkdirSync(join(directory, ".tldr"), { recursive: true })
     writeFileSync(
-      join(directory, ".omo", "omo-v2.jsonc"),
+      join(directory, ".tldr", "tldr.jsonc"),
       JSON.stringify({ profile: "project" }),
       { flag: "w" },
     )
     const loaded = loadConfig({
       directory,
       options: { profile: "options" },
-      env: { OMO_V2_CONFIG_GLOBAL: globalPath, OMO_V2_PROFILE: "env" },
+      env: { TLDR_CONFIG_GLOBAL: globalPath, TLDR_PROFILE: "env" },
     })
     expect(loaded.config.profile).toBe("env")
     expect(loaded.sources).toEqual(["defaults", "global", "project", "options", "env"])
@@ -53,10 +53,10 @@ describe("config loading", () => {
 
   test("empty verificationCommands is allowed", () => {
     const directory = project()
-    const env = { OMO_V2_CONFIG_GLOBAL: join(directory, "missing.jsonc") }
+    const env = { TLDR_CONFIG_GLOBAL: join(directory, "missing.jsonc") }
     expect(loadConfig({ directory, env }).config.limits.verificationCommands).toEqual([])
     expect(
-      loadConfig({ directory, env: { ...env, OMO_V2_VERIFICATION_COMMANDS: "[]" } }).config.limits.verificationCommands,
+      loadConfig({ directory, env: { ...env, TLDR_VERIFICATION_COMMANDS: "[]" } }).config.limits.verificationCommands,
     ).toEqual([])
     expect(
       loadConfig({ directory, env, options: { limits: { verificationCommands: [] } } }).config.limits
@@ -66,7 +66,7 @@ describe("config loading", () => {
 
   test("malformed verificationCommands entries are E_CONFIG_INVALID", () => {
     const directory = project()
-    const env = { OMO_V2_CONFIG_GLOBAL: join(directory, "missing.jsonc") }
+    const env = { TLDR_CONFIG_GLOBAL: join(directory, "missing.jsonc") }
     const code = (run: () => unknown) => {
       try {
         run()
@@ -92,25 +92,25 @@ describe("config loading", () => {
     const directory = project()
     const base = join(directory, "global.jsonc")
     writeJsonc(base, { limits: { verificationCommands: [{ argv: ["bun", "test"] }] } })
-    mkdirSync(join(directory, ".omo"), { recursive: true })
+    mkdirSync(join(directory, ".tldr"), { recursive: true })
     writeFileSync(
-      join(directory, ".omo", "omo-v2.jsonc"),
+      join(directory, ".tldr", "tldr.jsonc"),
       JSON.stringify({ agents: { executor: { permissions: [{ action: "shell", resource: "*", effect: "deny" }] } } }),
     )
-    const loaded = loadConfig({ directory, env: { OMO_V2_CONFIG_GLOBAL: base } })
+    const loaded = loadConfig({ directory, env: { TLDR_CONFIG_GLOBAL: base } })
     expect(loaded.config.agents.executor.permissions).toContainEqual({ action: "shell", resource: "*", effect: "deny" })
     expect(loaded.config.agents.executor.permissions).toContainEqual({ action: "*", resource: "*", effect: "allow" })
 
     writeFileSync(
-      join(directory, ".omo", "omo-v2.jsonc"),
-      JSON.stringify({ agents: { executor: { permissions: [{ action: "edit", resource: ".omo/plans/*", effect: "allow" }] } } }),
+      join(directory, ".tldr", "tldr.jsonc"),
+      JSON.stringify({ agents: { executor: { permissions: [{ action: "edit", resource: ".tldr/plans/*", effect: "allow" }] } } }),
     )
-    expect(() => loadConfig({ directory, env: { OMO_V2_CONFIG_GLOBAL: base } })).toThrow("E_CONFIG_PROJECT_WIDEN")
+    expect(() => loadConfig({ directory, env: { TLDR_CONFIG_GLOBAL: base } })).toThrow("E_CONFIG_PROJECT_WIDEN")
   })
 
   test("memory and dag defaults stay off and project config cannot widen them", () => {
     const directory = project()
-    const env = { OMO_V2_CONFIG_GLOBAL: join(directory, "missing.jsonc"), OMO_V2_VERIFICATION_COMMANDS: JSON.stringify([["bun", "test"]]) }
+    const env = { TLDR_CONFIG_GLOBAL: join(directory, "missing.jsonc"), TLDR_VERIFICATION_COMMANDS: JSON.stringify([["bun", "test"]]) }
     const defaults = loadConfig({ directory, env }).config
     expect(defaults.memory.enabled).toBe(false)
     expect(defaults.memory.scope).toBe("project")
@@ -119,40 +119,40 @@ describe("config loading", () => {
 
     const base = join(directory, "global.jsonc")
     writeJsonc(base, { limits: { verificationCommands: [{ argv: ["bun", "test"] }] } })
-    mkdirSync(join(directory, ".omo"), { recursive: true })
-    const projectEnv = { OMO_V2_CONFIG_GLOBAL: base }
-    writeFileSync(join(directory, ".omo", "omo-v2.jsonc"), JSON.stringify({ memory: { enabled: false } }))
+    mkdirSync(join(directory, ".tldr"), { recursive: true })
+    const projectEnv = { TLDR_CONFIG_GLOBAL: base }
+    writeFileSync(join(directory, ".tldr", "tldr.jsonc"), JSON.stringify({ memory: { enabled: false } }))
     expect(loadConfig({ directory, env: projectEnv }).config.memory.enabled).toBe(false)
-    writeFileSync(join(directory, ".omo", "omo-v2.jsonc"), JSON.stringify({ memory: { enabled: true } }))
+    writeFileSync(join(directory, ".tldr", "tldr.jsonc"), JSON.stringify({ memory: { enabled: true } }))
     expect(() => loadConfig({ directory, env: projectEnv })).toThrow("E_CONFIG_PROJECT_WIDEN")
-    writeFileSync(join(directory, ".omo", "omo-v2.jsonc"), JSON.stringify({ memory: { scope: "both" } }))
+    writeFileSync(join(directory, ".tldr", "tldr.jsonc"), JSON.stringify({ memory: { scope: "both" } }))
     expect(() => loadConfig({ directory, env: projectEnv })).toThrow("E_CONFIG_PROJECT_WIDEN")
-    writeFileSync(join(directory, ".omo", "omo-v2.jsonc"), JSON.stringify({ dag: { enabled: true } }))
+    writeFileSync(join(directory, ".tldr", "tldr.jsonc"), JSON.stringify({ dag: { enabled: true } }))
     expect(() => loadConfig({ directory, env: projectEnv })).toThrow("E_CONFIG_PROJECT_WIDEN")
   })
 
   test("docs defaults on and project config can only disable it", () => {
     const directory = project()
-    const env = { OMO_V2_CONFIG_GLOBAL: join(directory, "missing.jsonc"), OMO_V2_VERIFICATION_COMMANDS: JSON.stringify([["bun", "test"]]) }
+    const env = { TLDR_CONFIG_GLOBAL: join(directory, "missing.jsonc"), TLDR_VERIFICATION_COMMANDS: JSON.stringify([["bun", "test"]]) }
     const defaults = loadConfig({ directory, env }).config
     expect(defaults.docs).toEqual({ enabled: true, category: "writing" })
     expect(defaults.docs.category in defaults.categories).toBe(true)
 
     const base = join(directory, "global.jsonc")
     writeJsonc(base, { limits: { verificationCommands: [{ argv: ["bun", "test"] }] } })
-    mkdirSync(join(directory, ".omo"), { recursive: true })
-    const projectEnv = { OMO_V2_CONFIG_GLOBAL: base }
-    writeFileSync(join(directory, ".omo", "omo-v2.jsonc"), JSON.stringify({ docs: { enabled: false } }))
+    mkdirSync(join(directory, ".tldr"), { recursive: true })
+    const projectEnv = { TLDR_CONFIG_GLOBAL: base }
+    writeFileSync(join(directory, ".tldr", "tldr.jsonc"), JSON.stringify({ docs: { enabled: false } }))
     expect(loadConfig({ directory, env: projectEnv }).config.docs.enabled).toBe(false)
-    writeFileSync(join(directory, ".omo", "omo-v2.jsonc"), JSON.stringify({ docs: { enabled: true } }))
+    writeFileSync(join(directory, ".tldr", "tldr.jsonc"), JSON.stringify({ docs: { enabled: true } }))
     expect(() => loadConfig({ directory, env: projectEnv })).toThrow("E_CONFIG_PROJECT_WIDEN")
-    writeFileSync(join(directory, ".omo", "omo-v2.jsonc"), JSON.stringify({ docs: { category: "missing" } }))
+    writeFileSync(join(directory, ".tldr", "tldr.jsonc"), JSON.stringify({ docs: { category: "missing" } }))
     expect(() => loadConfig({ directory, env: projectEnv })).toThrow("E_CONFIG_INVALID")
   })
 
   test("memory sync is unsupported and memory bounds are validated", () => {
     const directory = project()
-    const env = { OMO_V2_CONFIG_GLOBAL: join(directory, "missing.jsonc") }
+    const env = { TLDR_CONFIG_GLOBAL: join(directory, "missing.jsonc") }
     const code = (run: () => unknown) => {
       try {
         run()
@@ -194,15 +194,15 @@ describe("config loading", () => {
     const directory = project()
     const base = join(directory, "global.jsonc")
     writeJsonc(base, { limits: { verificationCommands: [{ argv: ["bun", "test"] }] } })
-    mkdirSync(join(directory, ".omo"), { recursive: true })
+    mkdirSync(join(directory, ".tldr"), { recursive: true })
     writeFileSync(
-      join(directory, ".omo", "omo-v2.jsonc"),
+      join(directory, ".tldr", "tldr.jsonc"),
       JSON.stringify({ limits: { verificationCommands: [{ argv: ["rm", "-rf", "/"] }] } }),
     )
-    expect(() => loadConfig({ directory, env: { OMO_V2_CONFIG_GLOBAL: base } })).toThrow("E_CONFIG_PROJECT_WIDEN")
+    expect(() => loadConfig({ directory, env: { TLDR_CONFIG_GLOBAL: base } })).toThrow("E_CONFIG_PROJECT_WIDEN")
 
-    writeFileSync(join(directory, ".omo", "omo-v2.jsonc"), JSON.stringify({ plan: { requireApproval: false } }))
-    expect(() => loadConfig({ directory, env: { OMO_V2_CONFIG_GLOBAL: base } })).toThrow("E_CONFIG_PROJECT_WIDEN")
+    writeFileSync(join(directory, ".tldr", "tldr.jsonc"), JSON.stringify({ plan: { requireApproval: false } }))
+    expect(() => loadConfig({ directory, env: { TLDR_CONFIG_GLOBAL: base } })).toThrow("E_CONFIG_PROJECT_WIDEN")
   })
 
   test("storage root escaping the project is E_CONFIG", () => {
@@ -214,7 +214,7 @@ describe("config loading", () => {
           storage: { root: "../outside" },
           limits: { verificationCommands: [{ argv: ["bun", "test"] }] },
         },
-        env: { OMO_V2_CONFIG_GLOBAL: join(directory, "missing.jsonc") },
+        env: { TLDR_CONFIG_GLOBAL: join(directory, "missing.jsonc") },
       }),
     ).toThrow("E_CONFIG")
   })

@@ -81,7 +81,7 @@ function fakeHost(project: string) {
       get: async ({ sessionID }: { sessionID: string }) => ({
         id: sessionID,
         parentID: sessionID === "ses_main" ? null : "ses_main",
-        metadata: { omo: { mode: sessionID === "ses_main" ? "execute" : "subagent" } },
+        metadata: { tldr: { mode: sessionID === "ses_main" ? "execute" : "subagent" } },
       }),
       context: async () => [],
       list: async () => [],

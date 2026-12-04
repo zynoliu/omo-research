@@ -204,15 +204,14 @@ export function registerCommands(editor: { add: (definition: unknown) => void },
   add("cancel", "Leave the current mode; pause the boulder and release its lease.", async (input) => {
     const session = await getSession(deps.ctx, input.sessionID)
     const meta = metaOf(session)
-    const previousMode = meta.mode ?? "main"
+    const previousMode = meta.mode ?? "root"
     if (meta.planID && (meta.mode === "execute" || meta.mode === "plan")) {
       pauseBoulder(deps.layout, meta.planID, input.sessionID, "cancel")
     }
     await setMode(
       deps.ctx,
       deps.layout,
-      input.sessionID,
-      "main",
+      input.sessionID, "root",
       {
         planID: undefined,
         planPath: undefined,
@@ -227,7 +226,7 @@ export function registerCommands(editor: { add: (definition: unknown) => void },
     await notify(
       deps,
       input.sessionID,
-      `User ran /cancel to exit ${previousMode} mode and returned to main mode. STOP immediately: do NOT implement, edit files, or continue any prior plan, execution, or quick task. Briefly acknowledge the cancellation and wait for the user's next instruction.`,
+      `User ran /cancel to exit ${previousMode} mode and returned to root mode. STOP immediately: do NOT implement, edit files, or continue any prior plan, execution, or quick task. Briefly acknowledge the cancellation and wait for the user's next instruction.`,
     )
     deps.log.debug("command.cancel", { sessionID: input.sessionID, previousMode })
   })
@@ -290,7 +289,7 @@ export function registerCommands(editor: { add: (definition: unknown) => void },
     await notify(
       deps,
       input.sessionID,
-      `review mode; task ${task.id} started; report artifact will be written under .omo/artifacts/reviews`,
+      `review mode; task ${task.id} started; report artifact will be written under .tldr/artifacts/reviews`,
     )
     deps.log.debug("command.review", { sessionID: input.sessionID, taskID: task.id })
   })
@@ -344,7 +343,7 @@ export function registerCommands(editor: { add: (definition: unknown) => void },
       input.sessionID,
       JSON.stringify(
         {
-          mode: meta.mode ?? "main",
+          mode: meta.mode ?? "root",
           planID: meta.planID ?? null,
           planHash: meta.planHash ?? null,
           boulder: boulder ? { status: boulder.status, currentItemID: boulder.currentItemID, resumeRequired: boulder.resumeRequired ?? false } : null,

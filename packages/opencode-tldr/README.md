@@ -4,11 +4,11 @@
 
 ## 能力
 
-- 单入口 **Root**（内部配置键 `agents.main`）：隐藏宿主内置 `build` 和 `plan`，可见 primary 只有 `Root`，内置 Intent Gate 与用户语言自动对齐，命令提示前缀统一为 `(tldr)`。
+- 单入口 **Root**（内部配置键 `agents.root`）：隐藏宿主内置 `build` 和 `plan`，可见 primary 只有 `Root`，内置 Intent Gate 与用户语言自动对齐，命令提示前缀统一为 `(tldr)`。
 - 模式：`main`、`plan`、`execute`、`review`、`quick`，写入 session metadata，命令层切换权限。
-- 计划与评审：`/plan <request>` 先探索仓库，遇欠指定需求先澄清访谈，写入持久化草稿 `.omo/drafts/<slug>.md`（含理想状态、现状差距与 `awaiting-approval`）经用户确认后再落盘 `.omo/plans/<slug>.md`（含并行 `Wave` 与 `F1–F4` 终验波次）；支持 Option A（直接 `/execute`）、Option B（轻量正交并行评审）、Option C（多轮对抗 `hyperplan` 评审，Bounded Convergence 上限 5 轮）。`/execute` 自动审批最新计划，无需先手动 `/approve`。
+- 计划与评审：`/plan <request>` 先探索仓库，遇欠指定需求先澄清访谈，写入持久化草稿 `.tldr/drafts/<slug>.md`（含理想状态、现状差距与 `awaiting-approval`）经用户确认后再落盘 `.tldr/plans/<slug>.md`（含并行 `Wave` 与 `F1–F4` 终验波次）；支持 Option A（直接 `/execute`）、Option B（轻量正交并行评审）、Option C（多轮对抗 `hyperplan` 评审，Bounded Convergence 上限 5 轮）。`/execute` 自动审批最新计划，无需先手动 `/approve`。
 - 任务：`task` 工具通过公开 `session.create({parentID})` + `session.prompt({resume:true})` 创建子会话；TaskRecord 状态机与 TaskEvent 可重放。child 结束后停在 `waiting`，main 必须用 `task_complete` 绑定同 task 的 PASS ledger 才进入 `succeeded`，或用 `task_fail` 记 `failed`。
-- 评审角色：`plan-consultant`、`plan-reviewer`、`code-reviewer`、`qa`、`gate` 全部是只读 subagent；`review_report` 把报告写到 `.omo/artifacts/reviews`。`/review` 进入真正只读的 review 模式并启动 `code-reviewer`，报告落盘后才能作为 plan task 的 merge 输入。
+- 评审角色：`plan-consultant`、`plan-reviewer`、`code-reviewer`、`qa`、`gate` 全部是只读 subagent；`review_report` 把报告写到 `.tldr/artifacts/reviews`。`/review` 进入真正只读的 review 模式并启动 `code-reviewer`，报告落盘后才能作为 plan task 的 merge 输入。
 - Docs：`docs` subagent 只读源码、只写文档路径；与 executor 的写权限边界不同，因此按 tool 边界使用独立 agent，而不是 writing category。
 - 执行：per-plan boulder、lease、bootEpoch、idle/failure/interrupt continuation、task-running 守卫、goal RPC 仲裁。
 - 证据：严格 ledger（PASS 必须有 artifact summary 与可重放命令）、失败 attempt 保留、`test/no-false-success.ts` 重放。
@@ -51,14 +51,14 @@ opencode --version   # 期望 v2.4.2
 }
 ```
 
-3. （可选）提供 TLDR 配置。`limits.verificationCommands` 为可选配置；单模型场景只需指定 `agents.main.model` 即可启动：
+3. （可选）提供 TLDR 配置。`limits.verificationCommands` 为可选配置；单模型场景只需指定 `agents.root.model` 即可启动：
 
 ```jsonc
-// ~/.omo/tldr.jsonc（全局）或项目 .omo/tldr.jsonc（只能收窄；兼容旧版 omo-v2.jsonc）
+// ~/.tldr/tldr.jsonc（全局）或项目 .tldr/tldr.jsonc（只能收窄）
 {
   "schemaVersion": 1,
   "agents": {
-    "main": {
+    "root": {
       "model": { "providerID": "opencode-go", "id": "iceman-contributor-free" }
     }
   }
@@ -72,7 +72,7 @@ cd /your/project
 opencode --standalone debug agents
 ```
 
-期望：`main` 是唯一可见 primary；`build`、`plan` 不可见；`executor`、`docs`、`explore`、`librarian`、`oracle`、`plan-consultant`、`plan-reviewer`、`code-reviewer`、`qa`、`gate` 存在。若仍看到 `build`/`plan` 可见，说明插件没有成功 setup，先看 `.omo/state/config-error.json`。
+期望：`main` 是唯一可见 primary；`build`、`plan` 不可见；`executor`、`docs`、`explore`、`librarian`、`oracle`、`plan-consultant`、`plan-reviewer`、`code-reviewer`、`qa`、`gate` 存在。若仍看到 `build`/`plan` 可见，说明插件没有成功 setup，先看 `.tldr/state/config-error.json`。
 
 ## 最小使用
 
@@ -81,12 +81,12 @@ opencode --standalone debug agents
 ```text
 /plan Add retry to fetch.ts
 # 1. 探索代码库；仅在需求存在真实歧义/开放分叉时先访谈澄清
-# 2. 写入 .omo/plans/<slug>.md 后给出 A(/execute) / B(正交评审) / C(hyperplan 评审)
+# 2. 写入 .tldr/plans/<slug>.md 后给出 A(/execute) / B(正交评审) / C(hyperplan 评审)
 /execute
 /tasks
 ```
 
-`/plan` 模式下仅 `.omo/drafts/*.md` 与 `.omo/plans/*.md` 可写，写入任何业务文件会被 `E_PLAN_MODE_READONLY` 明确拦截并提示运行 `/execute` 或 `/cancel`；同时禁止模型在聊天中直接吐出业务代码让用户复制粘贴。`/execute` 支持直接传入 `<slug>`、`planID` 或 `.md` 路径（也支持 `--worktree` 隔离执行）；若新会话存在多份未完成计划且未指定参数会抛出 `E_PLAN_AMBIGUOUS` 提示选择，同一主工作区已有活跃计划执行时第二会话需走 `--worktree`（否则报 `E_WORKSPACE_BUSY`）。`/approve` 仍保留作为可选的预批准命令。
+`/plan` 模式下仅 `.tldr/drafts/*.md` 与 `.tldr/plans/*.md` 可写，写入任何业务文件会被 `E_PLAN_MODE_READONLY` 明确拦截并提示运行 `/execute` 或 `/cancel`；同时禁止模型在聊天中直接吐出业务代码让用户复制粘贴。`/execute` 支持直接传入 `<slug>`、`planID` 或 `.md` 路径（也支持 `--worktree` 隔离执行）；若新会话存在多份未完成计划且未指定参数会抛出 `E_PLAN_AMBIGUOUS` 提示选择，同一主工作区已有活跃计划执行时第二会话需走 `--worktree`（否则报 `E_WORKSPACE_BUSY`）。`/approve` 仍保留作为可选的预批准命令。
 
 如需使用 TUI 图形访谈表单，可通过 `/plan-form` 逐题打开七问弹窗，提交后同样写入草稿计划。
 
@@ -105,36 +105,36 @@ curl -u opencode:<password> -X POST http://127.0.0.1:<port>/api/session/<sid>/co
 
 ## 安全边界
 
-- `.omo/tasks`、`.omo/approvals`、`.omo/boulder`、`.omo/ledger`、`.omo/state`、`.omo/locks` 对模型 `write/edit/patch` deny；`tool.execute.before` 再做 realpath 守卫。
+- `.tldr/tasks`、`.tldr/approvals`、`.tldr/boulder`、`.tldr/ledger`、`.tldr/state`、`.tldr/locks` 对模型 `write/edit/patch` deny；`tool.execute.before` 再做 realpath 守卫。
 - shell 权限对齐宿主：所有通过 `shell` 工具发起的命令均交由 OpenCode 原生权限系统控制，插件不再在 `tool.execute.before` 中维护第二套命令拦截；仅插件内部直接 `Bun.spawn` 的自动化重放与记录（`gate_replay`、`command_record`）保留安全校验。
 - 内置 `subagent` 从工具面移除并在 `execute.before` 硬拒；`task` 自己 `permission.assert("subagent")`。
 - 子会话权限显式传入，不依赖宿主继承；executor 不能继续 spawn。
-- 项目级 `.omo/tldr.jsonc` 只能加 deny/ask，不能放宽安全字段。
+- 项目级 `.tldr/tldr.jsonc` 只能加 deny/ask，不能放宽安全字段。
 
 ## Phase 2 review
 
 - `/review <target>` 把 main 切到 review 模式，权限是 `basePermissions`：`edit *` 硬 deny，不保留 plan 目录的写白名单；main 只读。命令同时创建一个 depth 1 的 `code-reviewer` 子会话，要求它先读 diff 或明确目标，再调用 `review_report`。
-- `review_report` 只接受 reviewer 角色（`code-reviewer`、`qa`、`gate`），内容为空返回 `E_EVIDENCE_MISSING`；报告写 `.omo/artifacts/reviews/<id>.md`，main 可直接读取。worktree merge 只接受绑定 task/plan/item 的 sidecar 报告。
+- `review_report` 只接受 reviewer 角色（`code-reviewer`、`qa`、`gate`），内容为空返回 `E_EVIDENCE_MISSING`；报告写 `.tldr/artifacts/reviews/<id>.md`，main 可直接读取。worktree merge 只接受绑定 task/plan/item 的 sidecar 报告。
 - `plan-consultant` 和 `plan-reviewer` 没有 `task` 工具，只能读和报告；`qa` 只有受限执行/report；`gate` 只保留 `gate_replay`/`gate_status`/`review_report`，没有 shell。子会话实际 toolsAfter 按 agent `tools.allow`/`tools.deny` 过滤，`execute` 不暴露；gate 子会话是 control-tool 白名单的受控例外，深度 1。
 - plan task 的 `worktree_merge` 要求同一 task 的 PASS evidence、全部五门 PASS、至少一次成功 replay，以及 reviewer 角色写出的 sidecar 报告绑定同一 task/plan/item；quick 或无 plan worktree 禁止 merge。缺失返回 `E_GATE_FAILED`/`E_EVIDENCE_MISSING`。
 
 ## Phase 2 plan interview
 
-- `/plan <request>` 进入 plan 模式并写 `.omo/state/plan-interview-<sessionID>.json`，固定七问：goal、nonGoals、constraints、currentState、approach、acceptance、risks。
-- main 用 `plan_interview` 提交七项答案；工具只在 plan 模式可用，把草稿写到 `.omo/plans/<slug>.md`，JSON frontmatter 里的 `planHash = sha256(canonicalJson(intent))`。同一组答案跨项目得到同一 hash；`currentState` 写进 objective 和 item description。
+- `/plan <request>` 进入 plan 模式并写 `.tldr/state/plan-interview-<sessionID>.json`，固定七问：goal、nonGoals、constraints、currentState、approach、acceptance、risks。
+- main 用 `plan_interview` 提交七项答案；工具只在 plan 模式可用，把草稿写到 `.tldr/plans/<slug>.md`，JSON frontmatter 里的 `planHash = sha256(canonicalJson(intent))`。同一组答案跨项目得到同一 hash；`currentState` 写进 objective 和 item description。
 - `plan_interview` 不写 approval、不执行 boulder；`/approve` 仍是唯一批准入口，`/execute` 校验项目内 approval 的 hash。UI 或模型不能从访谈直接跳到执行。
 
 ## Phase 2 observability
 
 - 日志是本地 JSONL：`at`/`time`、`level`、`event`/`kind`，以及调用方传入的 `sessionID`、`taskID`、`agent`、`category`、`tool`、`status`、`durationMs`；错误自动带 `errorCode`。
 - `prompt`/`promptPreview`/`request`/`content` 等 prompt 字段统一写成 `[redacted prompt]`；token、Authorization、API key、password、secret 环境值按 key 和值双重脱敏。
-- RPC id `omo-v2` 暴露 `status`、`tasks`、`task`、`plan`、`boulder`、`mode`，输入必须带项目内 `sessionID`；任务输出省略 prompt，只返回状态、result 摘要、evidence 和 replay。
-- 插件不发送遥测；日志只写项目 `.omo/logs/plugin.jsonl` 和调用方显式设置的 `OMO_V2_LOG`。
+- RPC id `opencode-tldr` 暴露 `status`、`tasks`、`task`、`plan`、`boulder`、`mode`，输入必须带项目内 `sessionID`；任务输出省略 prompt，只返回状态、result 摘要、evidence 和 replay。
+- 插件不发送遥测；日志只写项目 `.tldr/logs/plugin.jsonl` 和调用方显式设置的 `TLDR_LOG`。
 
 ## Phase 2 worktree
 
 - `task({ worktree: true })` 通过宿主 `ctx.worktree.create` 创建隔离工作树，child 用 `session.move` 移入；`TaskRecord.worktree` 和 `Boulder.worktree` 记录路径。
-- 控制面以 `ctx.location.project.canonical` 为主项目根；worktree 位置不会创建第二个 `.omo`。
+- 控制面以 `ctx.location.project.canonical` 为主项目根；worktree 位置不会创建第二个 `.tldr`。
 - main 用 `worktree_read`/`worktree_status` 验证；`ledger_append` 接受 worktree 内的 artifact 和 cwd，merge 后仍可重放。
 - `task_complete` 绑定 PASS evidence 后，`worktree_merge` 提交并合并；`worktree_cleanup` 只删除 clean worktree，dirty worktree 保留 status/diff/untracked 快照并拒绝删除。
 - 五道门：gate 1/2/5 自动评估，gate 3 manual QA 和 gate 4 adversarial QA 必须用真实 surface/artifact 或命令日志记录；`plan_item_update done` 要求五门 PASS 且至少一次 `gate_replay`。plan task 的 `worktree_merge` 还要求全部五门、至少一次成功 replay 和绑定 task/plan/item 的 reviewer report。
@@ -143,7 +143,7 @@ curl -u opencode:<password> -X POST http://127.0.0.1:<port>/api/session/<sid>/co
 
 ## Phase 3 P3.1 WriteScope
 
-- `WriteScope` 绑定一个宿主 worktree 与 run/parent/project/node/TTL/`maxTasks`；记录和 receipt 写在 `.omo/scopes/`，该目录属于控制面，模型 `write/edit/patch` 被 deny。
+- `WriteScope` 绑定一个宿主 worktree 与 run/parent/project/node/TTL/`maxTasks`；记录和 receipt 写在 `.tldr/scopes/`，该目录属于控制面，模型 `write/edit/patch` 被 deny。
 - 只对内部门开放：`spawnTask` 的第四个参数 `SpawnInternals` 携带 `writeScopeID`/`runID`/`nodeID`/`worktreePath`；公开 `task` 工具 schema 不新增任何 scope、root 或路径字段。
 - DAG 写节点必须 `write: true` 且 `worktree: true`；`admitDagWriteNode` 固定按 worktree -> scope -> child 顺序 admission，失败不 spawn 且保留 worktree 供审计。`dag_start` 工具与调度器属于 P3.3。
 - 运行时三层：scoped child 的 permissions 先 deny，再放行 worktree 绝对/相对写路径，并 deny 项目 raw/canonical/relative 路径；宿主对相对工具路径的匹配需要 `edit *`/`**` relative allow，项目和控制面 deny 仍在最后，`tool.execute.before` 是精确 worktree 边界。`tool.execute.before` 解析 `write`/`edit`/`patch` 目标，没有可解析目标时 fail closed，越界返回 `E_WRITE_SCOPE_PATH`，控制面先返回 `E_PERMISSION_DENIED`；scoped shell 以 worktree 为 root 并使用 `write` profile（允许项目内常见测试与构建命令，禁止破坏性命令、shell 元字符与路径逃逸）。
@@ -151,7 +151,7 @@ curl -u opencode:<password> -X POST http://127.0.0.1:<port>/api/session/<sid>/co
 
 ## Phase 3 P3.2 Memory
 
-- memory 默认关闭；显式开启后使用项目 store `<project>/.omo/memory/repo` 和可选用户 store `~/.omo/memory/user/repo`。两个都是独立 git repo，不配置 remote，不发送遥测；项目 store 自动加入项目 `.gitignore`。
+- memory 默认关闭；显式开启后使用项目 store `<project>/.tldr/memory/repo` 和可选用户 store `~/.tldr/memory/user/repo`。两个都是独立 git repo，不配置 remote，不发送遥测；项目 store 自动加入项目 `.gitignore`。
 - 每次写入先校验路径、frontmatter（description 必填）、大小和 secret，再在 memory-write 锁内检查 repo clean，写文件、`git add` 受影响路径、单次 commit，并在 `runtime/receipts/` 写 receipt。dirty、secret、路径逃逸、超限、read_only 均由错误码拒绝。
 - memory 工具 main-only，默认关闭时完全不注册：`memory`（create/str_replace/insert/delete/rename/update_description/apply_patch）、`memory_apply_patch`、`memory_search`、`memory_read`、`memory_status`。搜索和读取只读 committed HEAD，excerpt 和正文都做 secret redact。
 - 编译块只在 commit 变化时注入 system prompt：`system/` 编译正文，`reference/`、`people/`、`skills/*/SKILL.md` 只编译路径和 description；过期文件跳过；项目 store 优先，同名用户文件加 diagnostic。
@@ -162,10 +162,10 @@ curl -u opencode:<password> -X POST http://127.0.0.1:<port>/api/session/<sid>/co
 
 - `dag.enabled` 默认 false。开启后提供 main-only 工具：`dag_start`、`dag_status`、`dag_node_output`、`dag_retry`、`dag_send`、`dag_amend`、`dag_pause`、`dag_resume`、`dag_cancel`、`dag_list`。`dag_start` 不接受调用方传入 writeScope、allowedRoots、worktree 或路径。
 - 定义校验 node id、category XOR agent、依赖存在/无环、prompt 大小和 secret；`write: true` 必须同时 `worktree: true`，否则在产生任何副作用前返回 `E_DAG_WRITE_SCOPE_REQUIRED`。
-- 运行记录 `.omo/dag/runs/<runID>.json`，WAL `.omo/dag/events/<runID>.jsonl`，结果 `.omo/dag/results/<runID>/<nodeID>.txt`。每个边界事件先追加 WAL，再原子写 checkpoint；恢复从 checkpoint 重放 WAL，忽略最后一条撕裂行，checkpoint 比 WAL 新时记录 diagnostic。
+- 运行记录 `.tldr/dag/runs/<runID>.json`，WAL `.tldr/dag/events/<runID>.jsonl`，结果 `.tldr/dag/results/<runID>/<nodeID>.txt`。每个边界事件先追加 WAL，再原子写 checkpoint；恢复从 checkpoint 重放 WAL，忽略最后一条撕裂行，checkpoint 比 WAL 新时记录 diagnostic。
 - 调度使用依赖前沿；`maxParallelNodes` 同时受 `limits.maxParallelTasks` 约束。读节点以 `dagReadOnly` 运行：不借用 plan gate，但 child permissions 和工具 hook 双重 deny edit，shell 固定 read-only profile。写节点按 host worktree -> `kind: "dag"` WriteScope -> child 顺序 admission，复用 active scope 支持 retry，scope 失败使节点和 run 失败但保留 worktree。
 - 失败策略为 continue-independent：失败节点的下游 skipped，独立节点继续；run 终态 failed 不自动关闭 active scope，便于显式 retry；completed/cancelled 关闭 scope。user_stop pause 停止 admission、保留 child、要求匹配的 pauseSeq；session shutdown 只停 admission，重启后 reattach。
-- 节点 completed 只表示 child 正常结束，**不表示工作已验证**；main 仍需读结果、跑验证、写 PASS ledger 和五道门。控制面 `.omo/dag` 对模型文件工具 deny。
+- 节点 completed 只表示 child 正常结束，**不表示工作已验证**；main 仍需读结果、跑验证、写 PASS ledger 和五道门。控制面 `.tldr/dag` 对模型文件工具 deny。
 
 ## Phase 3 P3.4 Docs
 
@@ -182,10 +182,10 @@ curl -u opencode:<password> -X POST http://127.0.0.1:<port>/api/session/<sid>/co
 
 - `/team <request>` 创建 planning TeamRecord，`team_create` 创建成员。成员是一个普通 `TaskRecord` child；不能继续 spawn，深度仍为 1，没有第二个 primary。
 - 写成员自动获得 host worktree 和 `kind: "team"` 的 WriteScope（runID=teamRunID，nodeID=成员名，maxTasks=1）；写越界由 P3.1 的 permissions / tool hook / shell guard 三层拒绝。读成员不带 scope。
-- 邮箱写在 `.omo/team/<run>/inbox/<member>/`，发送时按 messageID 去重；投递用现有 `sendTask`，不新开 session；`.delivering-` 在恢复时按 child context 判断 ack 或 requeue。
+- 邮箱写在 `.tldr/team/<run>/inbox/<member>/`，发送时按 messageID 去重；投递用现有 `sendTask`，不新开 session；`.delivering-` 在恢复时按 child context 判断 ack 或 requeue。
 - 成员状态由 TaskRecord 派生：child 成功只到 `waiting`，main 写 PASS ledger 并 `task_complete` 后才是 `completed`。团队任务板 completed 只表示成员声称完成。
-- `/team-status`、`/team-list`、`/team-close`、`/team-cancel`、`/team-prune` 管理生命周期与归档清理；关闭前要求任务终态、无 active 成员，写 `closure.json`；归档写 `.omo/team/archive/<run>.json`。
-- `.omo/team` 属于控制面，模型文件工具 deny。
+- `/team-status`、`/team-list`、`/team-close`、`/team-cancel`、`/team-prune` 管理生命周期与归档清理；关闭前要求任务终态、无 active 成员，写 `closure.json`；归档写 `.tldr/team/archive/<run>.json`。
+- `.tldr/team` 属于控制面，模型文件工具 deny。
 
 ## Phase 4 TUI 视图
 
@@ -196,7 +196,7 @@ curl -u opencode:<password> -X POST http://127.0.0.1:<port>/api/session/<sid>/co
 - `/omo-artifacts`：artifact path、sha256、bytes、exists、文本预览。
 - `/omo-team`：团队列表、活动团队成员状态/邮箱/任务板与已归档团队收据。
 
-视图只读，数据只来自 `omo-v2` RPC，不直接读项目文件，不提供 approve/execute/replay/delete 入口。
+视图只读，数据只来自 `opencode-tldr` RPC，不直接读项目文件，不提供 approve/execute/replay/delete 入口。
 
 ## 不包含
 

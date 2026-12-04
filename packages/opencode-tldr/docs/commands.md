@@ -5,11 +5,11 @@
 | 命令 | 参数 | 前置 | 效果 | 失败 |
 |---|---|---|---|---|
 | `/plan [request]` | 可选请求 | 不在 execute | 进入 plan 模式，写七问访谈状态，edit 只允许计划目录；main 用 `plan_interview` 提交答案；TUI 插件另提供 `/plan-form` 七问表单 | — |
-| `/approve` | 无 | 有可解析计划 | 写 `.omo/approvals/<planID>.json`，标 progress approved | `E_PLAN_MISSING` |
+| `/approve` | 无 | 有可解析计划 | 写 `.tldr/approvals/<planID>.json`，标 progress approved | `E_PLAN_MISSING` |
 | `/execute` | 无 | 批准 hash 匹配 | 进入 execute，获取 boulder lease，注入第一项 | `E_PLAN_NOT_APPROVED`、`E_PLAN_HASH_MISMATCH`、`E_BOULDER_OWNED` |
 | `/cancel` | 无 | 任意模式 | 暂停 boulder，回 main，恢复 main 权限 | — |
 | `/quick <request> --files <path1,path2>` | 请求 + 声明文件 | main | 进入 quick，写 QuickRecord，edit 只允许声明文件；一次请求结束自动回 main | `E_CONFIG_INVALID`（空请求、缺 `--files`、文件越界、控制面 canonical target 或计划文件）；工具 hook 仍保留 `E_PERMISSION_DENIED` 作为第二层 |
-| `/review [target]` | 可选 | main | 进入真正只读 review（`edit *` deny，不留 planDir 白名单），并 spawn 一个 depth 1 的 `code-reviewer`；报告写 `.omo/artifacts/reviews` | `E_PERMISSION_DENIED` |
+| `/review [target]` | 可选 | main | 进入真正只读 review（`edit *` deny，不留 planDir 白名单），并 spawn 一个 depth 1 的 `code-reviewer`；报告写 `.tldr/artifacts/reviews` | `E_PERMISSION_DENIED` |
 | `/tasks` | 无 | — | 列出 TaskRecord | — |
 | `/task <id>` | taskID | — | 查看 result 摘要与 replay 状态 | `E_TASK_NOT_FOUND` |
 | `/stop-continuation` | 无 | 有 active boulder | 只暂停 boulder，不停宿主 goal | `E_PLAN_MISSING` |
@@ -19,7 +19,7 @@
 | `/team-list` | 无 | — | 列出项目内团队 | — |
 | `/team-close [id]` | 可选 runID | 任务全部终态、无 active 成员 | 走 Closure Sequence，写 closure.json | `E_TEAM_NOT_CLOSABLE` |
 | `/team-cancel [id]` | 可选 runID | 有团队 | 取消成员，团队标 failed，保留邮箱和任务板 | `E_TEAM_NOT_FOUND` |
-| `/team-prune [id] [--force] [--dry-run] [--include-failed]` | 可选 runID/flags | main | 将已 `deleted`（或带 `--include-failed`/`--force` 的终态）团队归档到 `.omo/team/archive/` 并删除 run 目录；有未读消息时默认跳过或报错 | `E_TEAM_STATE` / `E_TEAM_NOT_CLOSABLE` |
+| `/team-prune [id] [--force] [--dry-run] [--include-failed]` | 可选 runID/flags | main | 将已 `deleted`（或带 `--include-failed`/`--force` 的终态）团队归档到 `.tldr/team/archive/` 并删除 run 目录；有未读消息时默认跳过或报错 | `E_TEAM_STATE` / `E_TEAM_NOT_CLOSABLE` |
 
 ## TUI 视图
 
@@ -45,7 +45,7 @@ TUI 入口是同一个 `opencode-tldr` 包的 `./tui`。斜杠命令打开只读
 |---|---|---|
 | `team_create` | main | 按 planning TeamRecord 创建成员；写成员强制 host worktree + `kind: "team"` WriteScope |
 | `team_delete` | main | 满足 Closure Contract 后关闭并删除 |
-| `team_prune` | main | 将终态团队写归档收据 `.omo/team/archive/<id>.json` 并清理 run 目录；保护未读消息除非 `force: true` |
+| `team_prune` | main | 将终态团队写归档收据 `.tldr/team/archive/<id>.json` 并清理 run 目录；保护未读消息除非 `force: true` |
 | `team_list` / `team_status` | main/成员 | 列出或读取团队 |
 | `team_send_message` | main/成员 | 写 inbox，投递复用 `sendTask`；messageID 去重 |
 | `team_task_create/list/get/update` | main/成员 | 任务板；只是协作状态，不是证据 |
@@ -62,7 +62,7 @@ TUI 入口是同一个 `opencode-tldr` 包的 `./tui`。斜杠命令打开只读
 # 该次请求结束后自动回 main
 ```
 
-- `--files` 是必填的项目相对/绝对路径列表；路径会先 canonicalize。越界、计划文件，以及 canonical target 落在 `.omo/tasks`、`approvals`、`boulder`、`ledger`、`state`、`locks`、`quick`、`artifacts`、`notepads`、`logs` 或 plan progress sidecar 的 alias，都会在声明阶段返回 `E_CONFIG_INVALID`。工具 hook 保留同一 canonical 拒绝作为第二层防线，symlink 别名不例外。
+- `--files` 是必填的项目相对/绝对路径列表；路径会先 canonicalize。越界、计划文件，以及 canonical target 落在 `.tldr/tasks`、`approvals`、`boulder`、`ledger`、`state`、`locks`、`quick`、`artifacts`、`notepads`、`logs` 或 plan progress sidecar 的 alias，都会在声明阶段返回 `E_CONFIG_INVALID`。工具 hook 保留同一 canonical 拒绝作为第二层防线，symlink 别名不例外。
 - quick 的 edit 权限是 allowlist：未声明文件即使在 quick 模式也会被 `E_PERMISSION_DENIED` 拒绝。
 - `ledger_append` 在 quick 模式写入 `quick-<id>` ledger，并把 ledgerID 追加到 QuickRecord 的 `evidenceIDs`。
 - QuickRecord 记录 request digest、scope、files、verification；一次用户请求结束（succeeded/failed/interrupted）后自动回 main。
@@ -74,7 +74,7 @@ TUI 入口是同一个 `opencode-tldr` 包的 `./tui`。斜杠命令打开只读
 # main: mode=review, edit * deny
 # task: agent=code-reviewer, parent=main, depth=1
 # code-reviewer -> review_report({ kind: "review", subject, content })
-# report: .omo/artifacts/reviews/review_<id>.md
+# report: .tldr/artifacts/reviews/review_<id>.md
 ```
 
 - `code-reviewer` 必须先读 diff 或明确目标，再写报告；报告为空返回 `E_EVIDENCE_MISSING`。
@@ -86,7 +86,7 @@ TUI 入口是同一个 `opencode-tldr` 包的 `./tui`。斜杠命令打开只读
 ```text
 /plan Add retry to fetch.ts
 # main 调 plan_interview，提交 goal/nonGoals/constraints/currentState/approach/acceptance/risks
-# 草稿写 .omo/plans/<slug>.md
+# 草稿写 .tldr/plans/<slug>.md
 /approve
 /execute
 ```
@@ -154,7 +154,7 @@ Worktree 路径：
 | `gate_replay` | main/gate：只重放 ledger 中记录且通过 argv 校验的命令；干净 worktree、禁网、无 sandbox fail closed、捕获输出、写 replay record |
 | `command_record` | main/executor/docs：用白名单子进程 env 执行验证命令，返回真实 `envHash`、`outputSha256`、`receiptID`；ledger 可校验 receipt |
 | `browser` | qa-only：`Bun.WebView` 打开 data/project file/loopback URL，返回渲染 title/text，可存截图 |
-| `review_report` | `code-reviewer`、`qa`、`gate`：写非空报告到 `.omo/artifacts/reviews`，返回 main 可读路径 |
+| `review_report` | `code-reviewer`、`qa`、`gate`：写非空报告到 `.tldr/artifacts/reviews`，返回 main 可读路径 |
 
 ## 控制工具
 
@@ -172,7 +172,7 @@ Worktree 路径：
 
 ```bash
 curl -u opencode:<pw> -X POST \
-  'http://127.0.0.1:<port>/api/rpc/omo-v2/status?location[directory]=/absolute/project' \
+  'http://127.0.0.1:<port>/api/rpc/opencode-tldr/status?location[directory]=/absolute/project' \
   -H 'content-type: application/json' \
   -d '{"input":{"sessionID":"ses_..."}}'
 ```
@@ -235,7 +235,7 @@ task({ agent: "docs", category: "writing", description, prompt, worktree: true }
 ```
 
 - docs 任务必须走 worktree，否则返回 `E_DOCS_WORKTREE_REQUIRED`；仍需要 `/approve` + `/execute` 或 `/quick`。
-- 写权限只覆盖 `docs/**`、`README.md`、`CHANGELOG.md`、`AGENTS.md`；写源码、测试、配置或 `.omo/**` 返回 `E_PERMISSION_DENIED`。
+- 写权限只覆盖 `docs/**`、`README.md`、`CHANGELOG.md`、`AGENTS.md`；写源码、测试、配置或 `.tldr/**` 返回 `E_PERMISSION_DENIED`。
 - shell 为 `verify` profile：只读命令和 `limits.verificationCommands` 的 exact argv 放行；`bun run build`、`bun x`、`mkdir`、`rm` 拒绝。
 - docs 子会话没有 `task`/`subagent`/`browser`/`question` 工具；需要改源码时停止并报告 main。
 

@@ -55,7 +55,7 @@ describe("route resolution", () => {
 
   test("primary agent cannot be spawned as a subagent", () => {
     const config = defaultConfig(directory)
-    expect(() => resolveRoute({ agent: "main" }, config)).toThrow("E_ROUTE_NO_TARGET")
+    expect(() => resolveRoute({ agent: "root" }, config)).toThrow("E_ROUTE_NO_TARGET")
   })
 
   test("unknown category is E_ROUTE_NO_TARGET", () => {
@@ -67,19 +67,19 @@ describe("route resolution", () => {
     const root = mkdtempSync(join(tmpdir(), "omo-router-inherit-"))
     const globalFile = join(root, "global.jsonc")
     const projectDir = join(root, "project")
-    mkdirSync(join(projectDir, ".omo"), { recursive: true })
+    mkdirSync(join(projectDir, ".tldr"), { recursive: true })
     writeFileSync(
       globalFile,
       JSON.stringify({
         schemaVersion: 1,
-        main: { model: { providerID: "opencode-go", id: "iceman-contributor-free" } },
+        root: { model: { providerID: "opencode-go", id: "iceman-contributor-free" } },
         limits: { verificationCommands: [{ argv: ["bun", "test"] }] },
       }),
       "utf8",
     )
     const { config } = loadConfig({
       directory: projectDir,
-      env: { OMO_V2_CONFIG_GLOBAL: globalFile },
+      env: { TLDR_CONFIG_GLOBAL: globalFile },
     })
     expect(resolveRoute({ agent: "executor" }, config).model).toEqual({
       providerID: "opencode-go",
@@ -99,12 +99,12 @@ describe("route resolution", () => {
     const root = mkdtempSync(join(tmpdir(), "omo-router-explicit-"))
     const globalFile = join(root, "global.jsonc")
     const projectDir = join(root, "project")
-    mkdirSync(join(projectDir, ".omo"), { recursive: true })
+    mkdirSync(join(projectDir, ".tldr"), { recursive: true })
     writeFileSync(
       globalFile,
       JSON.stringify({
         schemaVersion: 1,
-        main: { model: { providerID: "opencode-go", id: "iceman-contributor-free" } },
+        root: { model: { providerID: "opencode-go", id: "iceman-contributor-free" } },
         agents: { executor: { model: { providerID: "openai", id: "gpt-5.2" } } },
         limits: { verificationCommands: [{ argv: ["bun", "test"] }] },
       }),
@@ -112,7 +112,7 @@ describe("route resolution", () => {
     )
     const { config } = loadConfig({
       directory: projectDir,
-      env: { OMO_V2_CONFIG_GLOBAL: globalFile },
+      env: { TLDR_CONFIG_GLOBAL: globalFile },
     })
     const resolved = resolveRoute({ agent: "executor" }, config)
     expect(resolved.model).toEqual({ providerID: "openai", id: "gpt-5.2" })

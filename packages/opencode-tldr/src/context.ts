@@ -64,7 +64,7 @@ export async function runContextHook(
 ): Promise<void> {
   const session = await getSession(ctx, event.sessionID)
   const meta = metaOf(session)
-  const mode = session.parentID ? "subagent" : (meta.mode ?? "main")
+  const mode = session.parentID ? "subagent" : (meta.mode ?? "root")
   const instruction = modeInstruction(mode)
   if (instruction) event.system.push({ type: "text", text: instruction })
   if (meta.categoryPromptAppend) event.system.push({ type: "text", text: meta.categoryPromptAppend })

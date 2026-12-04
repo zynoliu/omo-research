@@ -82,7 +82,7 @@ export function scopeBindingFor(
 }
 
 function sessionMeta(session: HostSessionLike): OmoSessionMeta {
-  const omo = session.metadata?.omo
+  const omo = session.metadata?.tldr
   return omo && typeof omo === "object" ? (omo as OmoSessionMeta) : {}
 }
 
@@ -144,7 +144,7 @@ export async function guardWriteScopeTool(
 }
 
 export function shellProfile(agent: string | undefined, mode: string): "read-only" | "verify" | "write" {
-  if (agent === "main" || agent === undefined) return mode === "plan" || mode === "review" ? "read-only" : "write"
+  if (agent === "root" || agent === undefined) return mode === "plan" || mode === "review" ? "read-only" : "write"
   if (agent === "docs") return "verify"
   if (agent === "executor" || agent === "general") return "write"
   return "read-only"

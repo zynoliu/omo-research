@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join, resolve } from "node:path"
 
 export const PLUGIN_ROOT = resolve(import.meta.dir, "../..")
-export const TEST_ROOT = process.env.OMO_V2_TEST_ROOT ?? "/tmp/omo-v2-test"
-export const OPENCODE = process.env.OMO_V2_OPENCODE ?? join(process.env.HOME ?? "", ".opencode/bin/opencode")
+export const TEST_ROOT = process.env.TLDR_TEST_ROOT ?? "/tmp/tldr-test"
+export const OPENCODE = process.env.TLDR_OPENCODE ?? join(process.env.HOME ?? "", ".opencode/bin/opencode")
 
 export type EnvFile = {
   name: string
@@ -41,11 +41,11 @@ export function createEnv(name: string, options: CreateOptions = {}): EnvFile {
   mkdirSync(project, { recursive: true })
   writeFileSync(join(configDir, "opencode.jsonc"), JSON.stringify({ plugins: [PLUGIN_ROOT] }, null, 2) + "\n")
   writeFileSync(
-    join(configDir, "omo-v2.jsonc"),
+    join(configDir, "tldr.jsonc"),
     JSON.stringify(
       {
         schemaVersion: 1,
-        ...(options.mainSystem ? { main: { system: options.mainSystem } } : {}),
+        ...(options.mainSystem ? { root: { system: options.mainSystem } } : {}),
         limits: {
           verificationCommands: [{ argv: options.verify ?? ["bun", "test"] }],
           maxContinuations: 5,
@@ -56,8 +56,8 @@ export function createEnv(name: string, options: CreateOptions = {}): EnvFile {
       2,
     ) + "\n",
   )
-  writeFileSync(join(project, ".gitignore"), ".omo/cache/\n.omo/artifacts/\n.omo/locks/\n.omo/state/modes/\n")
-  writeFileSync(join(project, "package.json"), JSON.stringify({ name: "omo-v2-fixture", private: true, type: "module" }, null, 2) + "\n")
+  writeFileSync(join(project, ".gitignore"), ".tldr/cache/\n.tldr/artifacts/\n.tldr/locks/\n.tldr/state/modes/\n")
+  writeFileSync(join(project, "package.json"), JSON.stringify({ name: "tldr-fixture", private: true, type: "module" }, null, 2) + "\n")
   writeFileSync(join(project, "test.txt"), "fixture\n")
   for (const [path, content] of Object.entries(options.projectFiles ?? {})) {
     const absolute = join(project, path)
@@ -79,8 +79,8 @@ export function envFor(env: EnvFile): Record<string, string> {
     OPENCODE_CONFIG_DIR: env.configDir,
     OPENCODE_DISABLE_AUTOUPDATE: "1",
     OPENCODE_DISABLE_PROJECT_CONFIG: "1",
-    OMO_V2_CONFIG_GLOBAL: join(env.configDir, "omo-v2.jsonc"),
-    OMO_V2_LOG: env.log,
+    TLDR_CONFIG_GLOBAL: join(env.configDir, "tldr.jsonc"),
+    TLDR_LOG: env.log,
   }
 }
 

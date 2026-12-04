@@ -59,13 +59,13 @@ opencode --version
 }
 ```
 
-3. （可选）配置 `~/.omo/tldr.jsonc` 或项目内 `.omo/tldr.jsonc` 指定模型（支持仅配置 `agents.main.model` 的单模型模式，兼容旧版 `omo-v2.jsonc`）：
+3. （可选）配置 `~/.tldr/tldr.jsonc` 或项目内 `.tldr/tldr.jsonc` 指定模型（支持仅配置 `agents.root.model` 的单模型模式）：
 
 ```jsonc
 {
   "schemaVersion": 1,
   "agents": {
-    "main": {
+    "root": {
       "model": { "providerID": "opencode-go", "id": "iceman-contributor-free" }
     }
   }
@@ -74,7 +74,7 @@ opencode --version
 
 4. 在项目中运行 `/plan <需求>` 开始规划：
    - 需求欠指定时会先用中文/用户语言进行探索与澄清访谈；
-   - 规划完成后在 `.omo/plans/<slug>.md` 落盘，并提供 **A（`/execute` 直接执行）**、**B（轻量正交评审）**、**C（多轮对抗 `hyperplan` 评审，上限 5 轮）** 三条路径；
+   - 规划完成后在 `.tldr/plans/<slug>.md` 落盘，并提供 **A（`/execute` 直接执行）**、**B（轻量正交评审）**、**C（多轮对抗 `hyperplan` 评审，上限 5 轮）** 三条路径；
    - 输入 `/execute` 自动批准当前计划并委派执行、记录命令/门禁证据、推进 boulder 直至完成。
 
 更多细节与安全/门禁设计请参阅 [packages/opencode-tldr/README.md](packages/opencode-tldr/README.md)。
@@ -90,7 +90,7 @@ opencode --version
 
 | 分类 | 命令 | 说明 |
 | --- | --- | --- |
-| **核心工作流** | `/plan [需求]` | 进入只读规划模式：探索 -> 按需访谈 -> `.omo/drafts/` 草稿确认 -> 落盘 `.omo/plans/`（含 `Wave` + `F1–F4`） |
+| **核心工作流** | `/plan [需求]` | 进入只读规划模式：探索 -> 按需访谈 -> `.tldr/drafts/` 草稿确认 -> 落盘 `.tldr/plans/`（含 `Wave` + `F1–F4`） |
 | | `/execute [slug\|id\|path] [--worktree]` | 自动批准并执行计划（多未完成计划时防误触，并发修改主工作区时可加 `--worktree` 隔离） |
 | | `/cancel` | 退出当前模式、暂停 boulder 并释放租约 |
 | | `/stop-continuation` | 暂停 boulder 自动续跑（仍留在 `execute` 模式） |

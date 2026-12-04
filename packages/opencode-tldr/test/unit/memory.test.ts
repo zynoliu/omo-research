@@ -102,7 +102,7 @@ describe("memory repo protocol", () => {
     })
     expect(result.commit).toMatch(/^[0-9a-f]{40}$/)
     expect(existsSync(result.receiptPath)).toBe(true)
-    expect(existsSync(join(deps.layout.project, ".omo/memory/repo/reference/projects/constraint.md"))).toBe(true)
+    expect(existsSync(join(deps.layout.project, ".tldr/memory/repo/reference/projects/constraint.md"))).toBe(true)
     const status = await memoryStatus(deps)
     expect(status.stores[0].files.map((file) => file.path)).toContain("reference/projects/constraint.md")
     const hits = await searchMemory(deps, { query: "bun test" })

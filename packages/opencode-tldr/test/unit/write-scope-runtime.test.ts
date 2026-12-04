@@ -68,9 +68,9 @@ function fakeHost(project: string) {
   sessions.set("ses_main", {
     id: "ses_main",
     parentID: null,
-    agent: "main",
+    agent: "root",
     location: { directory: project },
-    metadata: { omo: { mode: "main" } },
+    metadata: { tldr: { mode: "root" } },
   })
   const cwdOf = (id: string) => sessions.get(id)?.location?.directory
   const ctx: any = {
@@ -195,7 +195,7 @@ function childSessionOf(scope: WriteScopeRecord, id = "ses_scoped"): any {
     id,
     parentID: "ses_main",
     location: { directory: scope.worktree },
-    metadata: { omo: { mode: "subagent", writeScopeID: scope.id, writeScopeWorktree: scope.worktree } },
+    metadata: { tldr: { mode: "subagent", writeScopeID: scope.id, writeScopeWorktree: scope.worktree } },
   }
 }
 
@@ -270,8 +270,8 @@ describe("dag admission seam", () => {
     expect(receipt).toMatchObject({ scopeID: scope.id, status: "active", usedTasks: 1, worktree: scope.worktree })
 
     const create = s.calls.find((call) => call.op === "create") as Call
-    expect(create.metadata.omo.writeScopeID).toBe(scope.id)
-    expect(create.metadata.omo.writeScopeWorktree).toBe(scope.worktree)
+    expect(create.metadata.tldr.writeScopeID).toBe(scope.id)
+    expect(create.metadata.tldr.writeScopeWorktree).toBe(scope.worktree)
     const move = s.calls.findIndex((call) => call.op === "move")
     const prompt = s.calls.findIndex((call) => call.op === "prompt")
     expect(move).toBeGreaterThanOrEqual(0)
@@ -348,12 +348,12 @@ describe("write scope runtime layers", () => {
     expect(shell("bun x left-pad")).toEqual({ ok: true })
     expect(shell("bun test extra")).toEqual({ ok: true })
     expect(shell("mkdir inside")).toEqual({ ok: true })
-    expect(resolveShellScope({ meta: {}, directory: project, agent: "main", mode: "main" })).toEqual({
+    expect(resolveShellScope({ meta: {}, directory: project, agent: "root", mode: "root" })).toEqual({
       root: project,
       worktree: project,
       profile: "write",
     })
-    expect(resolveShellScope({ meta: {}, directory: project, agent: "main", mode: "plan" })).toEqual({
+    expect(resolveShellScope({ meta: {}, directory: project, agent: "root", mode: "plan" })).toEqual({
       root: project,
       worktree: project,
       profile: "read-only",
@@ -432,7 +432,7 @@ describe("write scope runtime layers", () => {
     ).rejects.toThrow("E_WRITE_SCOPE")
     const otherWorktree = {
       ...child,
-      metadata: { omo: { ...child.metadata.omo, writeScopeWorktree: project } },
+      metadata: { tldr: { ...child.metadata.tldr, writeScopeWorktree: project } },
     }
     await expect(
       guardWriteScopeTool(deps, otherWorktree, { sessionID: child.id, tool: "write", input: { path: "inside.txt" } }),
@@ -444,7 +444,7 @@ describe("write scope runtime layers", () => {
     const s = state(project)
     const { scope, worktree } = await makeScope(s)
     s.sessions.set("ses_child", { id: "ses_child", parentID: "ses_main", location: { directory: worktree } })
-    s.sessions.set("ses_sub", { id: "ses_sub", metadata: { omo: { mode: "subagent" } } })
+    s.sessions.set("ses_sub", { id: "ses_sub", metadata: { tldr: { mode: "subagent" } } })
     for (const parentSessionID of ["ses_child", "ses_sub"]) {
       await expect(
         createWriteScope(
@@ -467,7 +467,7 @@ describe("write scope runtime layers", () => {
       guardWriteScopeTool(deps, child, {
         sessionID: child.id,
         tool: "write",
-        input: { path: "../project/.omo/scopes/pwn.json" },
+        input: { path: "../project/.tldr/scopes/pwn.json" },
       }),
     ).rejects.toThrow("E_PERMISSION_DENIED")
   })
@@ -516,14 +516,14 @@ describe("write scope runtime layers", () => {
   test("A-WS.10: the plan gate still refuses an unscoped write spawn; a scope spawn succeeds", async () => {
     const { project } = await repo()
     const s = state(project)
-    s.sessions.get("ses_main")!.metadata = { omo: { mode: "plan" } }
+    s.sessions.get("ses_main")!.metadata = { tldr: { mode: "plan" } }
     await expect(spawnTask(s.deps, spawnInput("unscoped"), { sessionID: "ses_main" })).rejects.toThrow(
       "E_PLAN_NOT_APPROVED",
     )
     expect(s.store.list()).toHaveLength(0)
     expect(s.calls.filter((call) => call.op === "create")).toHaveLength(0)
 
-    s.sessions.get("ses_main")!.metadata = { omo: { mode: "main" } }
+    s.sessions.get("ses_main")!.metadata = { tldr: { mode: "root" } }
     const { scope } = await makeScope(s, { runID: "run_gate", nodeID: "node_gate" })
     const record = await spawnTask(s.deps, spawnInput("scoped"), { sessionID: "ses_main" }, internalsOf(scope))
     expect(record.writeScopeID).toBe(scope.id)
@@ -537,7 +537,7 @@ describe("write scope runtime layers", () => {
     const rules = childPermissions(
       [{ action: "*", resource: "*", effect: "allow" }],
       s.layout,
-      "main",
+      "root",
       undefined,
       undefined,
       worktree,
@@ -561,7 +561,7 @@ describe("write scope runtime layers", () => {
     expect(rules).toContainEqual({ action: "edit", resource: `${s.layout.scopes}/*`, effect: "deny" })
     expect(rules.at(-1)).toMatchObject({ action: "edit", effect: "deny" })
 
-    const unscoped = childPermissions([], s.layout, "main")
+    const unscoped = childPermissions([], s.layout, "root")
     expect(unscoped.some((rule) => rule.resource === worktree || rule.resource === `${worktree}/*`)).toBe(false)
   })
 

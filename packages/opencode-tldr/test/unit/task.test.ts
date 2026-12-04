@@ -251,7 +251,7 @@ describe("task depth guard", () => {
   test("a session marked as subagent cannot spawn even without parentID", async () => {
     const { store, layout, config } = setup()
     const { ctx } = fakeHost({
-      sessions: { ses_sub: { id: "ses_sub", metadata: { omo: { mode: "subagent" } } } },
+      sessions: { ses_sub: { id: "ses_sub", metadata: { tldr: { mode: "subagent" } } } },
     })
     const deps = { ctx, layout, config, store, log: createLogger() }
     await expect(

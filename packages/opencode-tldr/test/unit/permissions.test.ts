@@ -12,10 +12,10 @@ describe("permission resources", () => {
     const project = mkdtempSync(join(tmpdir(), "omo-perm-"))
     const config = defaultConfig(project)
     const layout = createLayout(project, config)
-    mkdirSync(join(project, ".omo", "tasks"), { recursive: true })
-    symlinkSync(join(project, ".omo", "tasks"), join(project, "link"))
+    mkdirSync(join(project, ".tldr", "tasks"), { recursive: true })
+    symlinkSync(join(project, ".tldr", "tasks"), join(project, "link"))
     const target = realOrResolved(layout.project, "link/pwn.json")
-    expect(target).toBe(join(canonicalRoot(project), ".omo", "tasks", "pwn.json"))
+    expect(target).toBe(join(canonicalRoot(project), ".tldr", "tasks", "pwn.json"))
     expect(isControlPath(layout, target)).toBe(true)
   })
 
@@ -34,9 +34,9 @@ describe("permission resources", () => {
     const project = mkdtempSync(join(tmpdir(), "omo-perm-"))
     const config = defaultConfig(project)
     const layout = createLayout(project, config)
-    expect(planPermissions(layout)).toContainEqual({ action: "edit", resource: ".omo/plans/*", effect: "allow" })
-    expect(planPermissions(layout)).toContainEqual({ action: "edit", resource: ".omo/plans/*.progress.json", effect: "deny" })
-    expect(controlPathDeny(layout)).toContainEqual({ action: "edit", resource: ".omo/tasks/*", effect: "deny" })
+    expect(planPermissions(layout)).toContainEqual({ action: "edit", resource: ".tldr/plans/*", effect: "allow" })
+    expect(planPermissions(layout)).toContainEqual({ action: "edit", resource: ".tldr/plans/*.progress.json", effect: "deny" })
+    expect(controlPathDeny(layout)).toContainEqual({ action: "edit", resource: ".tldr/tasks/*", effect: "deny" })
   })
 
   test("a category allowlist becomes hard deny rules for the other host actions", () => {
@@ -54,12 +54,12 @@ describe("permission resources", () => {
     const allowFile = rules.findIndex((rule) => rule.action === "edit" && rule.resource === "hello.txt")
     expect(denyAll).toBeGreaterThanOrEqual(0)
     expect(allowFile).toBeGreaterThan(denyAll)
-    expect(rules).toContainEqual({ action: "edit", resource: ".omo/tasks/*", effect: "deny" })
+    expect(rules).toContainEqual({ action: "edit", resource: ".tldr/tasks/*", effect: "deny" })
     const child = childPermissions([{ action: "*", resource: "*", effect: "allow" }], layout, "quick", undefined, [
       "hello.txt",
     ])
     expect(child).toContainEqual({ action: "edit", resource: "hello.txt", effect: "allow" })
-    expect(child).toContainEqual({ action: "edit", resource: ".omo/tasks/*", effect: "deny" })
+    expect(child).toContainEqual({ action: "edit", resource: ".tldr/tasks/*", effect: "deny" })
   })
 
   test("plan mode allows only the plan directory and denies every control path after it", () => {
@@ -68,23 +68,23 @@ describe("permission resources", () => {
     expect(planPermissions(layout)).toEqual([
       { action: "*", resource: "*", effect: "allow" },
       { action: "edit", resource: "*", effect: "deny" },
-      { action: "edit", resource: ".omo/drafts/*", effect: "allow" },
-      { action: "edit", resource: ".omo/plans/*", effect: "allow" },
-      { action: "edit", resource: ".omo/plans/*.progress.json", effect: "deny" },
-      { action: "edit", resource: ".omo/tasks/*", effect: "deny" },
-      { action: "edit", resource: ".omo/approvals/*", effect: "deny" },
-      { action: "edit", resource: ".omo/boulder/*", effect: "deny" },
-      { action: "edit", resource: ".omo/ledger/*", effect: "deny" },
-      { action: "edit", resource: ".omo/state/*", effect: "deny" },
-      { action: "edit", resource: ".omo/locks/*", effect: "deny" },
-      { action: "edit", resource: ".omo/quick/*", effect: "deny" },
-      { action: "edit", resource: ".omo/artifacts/*", effect: "deny" },
-      { action: "edit", resource: ".omo/notepads/*", effect: "deny" },
-      { action: "edit", resource: ".omo/logs/*", effect: "deny" },
-      { action: "edit", resource: ".omo/scopes/*", effect: "deny" },
-      { action: "edit", resource: ".omo/dag/*", effect: "deny" },
-      { action: "edit", resource: ".omo/memory/*", effect: "deny" },
-      { action: "edit", resource: ".omo/team/*", effect: "deny" },
+      { action: "edit", resource: ".tldr/drafts/*", effect: "allow" },
+      { action: "edit", resource: ".tldr/plans/*", effect: "allow" },
+      { action: "edit", resource: ".tldr/plans/*.progress.json", effect: "deny" },
+      { action: "edit", resource: ".tldr/tasks/*", effect: "deny" },
+      { action: "edit", resource: ".tldr/approvals/*", effect: "deny" },
+      { action: "edit", resource: ".tldr/boulder/*", effect: "deny" },
+      { action: "edit", resource: ".tldr/ledger/*", effect: "deny" },
+      { action: "edit", resource: ".tldr/state/*", effect: "deny" },
+      { action: "edit", resource: ".tldr/locks/*", effect: "deny" },
+      { action: "edit", resource: ".tldr/quick/*", effect: "deny" },
+      { action: "edit", resource: ".tldr/artifacts/*", effect: "deny" },
+      { action: "edit", resource: ".tldr/notepads/*", effect: "deny" },
+      { action: "edit", resource: ".tldr/logs/*", effect: "deny" },
+      { action: "edit", resource: ".tldr/scopes/*", effect: "deny" },
+      { action: "edit", resource: ".tldr/dag/*", effect: "deny" },
+      { action: "edit", resource: ".tldr/memory/*", effect: "deny" },
+      { action: "edit", resource: ".tldr/team/*", effect: "deny" },
     ])
   })
 })

@@ -113,7 +113,7 @@ export async function createSession(name: string, title = "harness"): Promise<st
     : { providerID: "google", id: "gemini-3.5-flash-lite" }
   const res = await api<{ data: { id: string } }>(server, "POST", "/api/session", {
     location: { directory: env.project },
-    agent: "main",
+    agent: "root",
     model,
     title,
   })

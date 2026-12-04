@@ -59,14 +59,14 @@ function setup(sessions: HostSessionLike[] = [], options: { listEmpty?: boolean 
 
 function sessionsFor(): HostSessionLike[] {
   return [
-    { id: "ses_main", metadata: { omo: { mode: "main" } } },
-    { id: "ses_busy", parentID: "ses_main", agent: "executor", time: { busy: 1 }, metadata: { omo: { mode: "subagent" } } },
-    { id: "ses_success", parentID: "ses_main", agent: "executor", outcome: "succeeded", metadata: { omo: { mode: "subagent" } } },
-    { id: "ses_failed", parentID: "ses_main", agent: "executor", outcome: "failed", metadata: { omo: { mode: "subagent" } } },
-    { id: "ses_idle", parentID: "ses_main", agent: "executor", time: { busy: 0 }, metadata: { omo: { mode: "subagent" } } },
-    { id: "ses_token", parentID: "ses_main", agent: "executor", time: { busy: 1 }, metadata: { omo: { mode: "subagent", spawnToken: "spawn_token" } } },
-    { id: "ses_waiting_busy", parentID: "ses_main", agent: "executor", time: { busy: 1 }, metadata: { omo: { mode: "subagent" } } },
-    { id: "ses_terminal", parentID: "ses_main", agent: "executor", outcome: "succeeded", metadata: { omo: { mode: "subagent" } } },
+    { id: "ses_main", metadata: { tldr: { mode: "root" } } },
+    { id: "ses_busy", parentID: "ses_main", agent: "executor", time: { busy: 1 }, metadata: { tldr: { mode: "subagent" } } },
+    { id: "ses_success", parentID: "ses_main", agent: "executor", outcome: "succeeded", metadata: { tldr: { mode: "subagent" } } },
+    { id: "ses_failed", parentID: "ses_main", agent: "executor", outcome: "failed", metadata: { tldr: { mode: "subagent" } } },
+    { id: "ses_idle", parentID: "ses_main", agent: "executor", time: { busy: 0 }, metadata: { tldr: { mode: "subagent" } } },
+    { id: "ses_token", parentID: "ses_main", agent: "executor", time: { busy: 1 }, metadata: { tldr: { mode: "subagent", spawnToken: "spawn_token" } } },
+    { id: "ses_waiting_busy", parentID: "ses_main", agent: "executor", time: { busy: 1 }, metadata: { tldr: { mode: "subagent" } } },
+    { id: "ses_terminal", parentID: "ses_main", agent: "executor", outcome: "succeeded", metadata: { tldr: { mode: "subagent" } } },
   ]
 }
 
@@ -154,14 +154,14 @@ describe("recovery matrix", () => {
 
   test("adopts a child with omo metadata but no TaskRecord as a non-success orphan", async () => {
     const sessions = [
-      { id: "ses_main", metadata: { omo: { mode: "main" } } },
+      { id: "ses_main", metadata: { tldr: { mode: "root" } } },
       {
         id: "ses_orphan",
         parentID: "ses_main",
         agent: "code-reviewer",
         title: "orphan reviewer",
         time: { busy: 0 },
-        metadata: { omo: { mode: "subagent", taskID: "task_orphan_real", spawnToken: "spawn_orphan" } },
+        metadata: { tldr: { mode: "subagent", taskID: "task_orphan_real", spawnToken: "spawn_orphan" } },
       },
     ] as HostSessionLike[]
     const { layout, store, ctx, calls } = setup(sessions)
@@ -204,13 +204,13 @@ describe("recovery matrix", () => {
   test("does not adopt child sessions from another project", async () => {
     const other = mkdtempSync(join(tmpdir(), "omo-other-"))
     const sessions = [
-      { id: "ses_other_main", location: { directory: other }, metadata: { omo: { mode: "main" } } },
+      { id: "ses_other_main", location: { directory: other }, metadata: { tldr: { mode: "root" } } },
       {
         id: "ses_other_child",
         parentID: "ses_other_main",
         location: { directory: other },
         agent: "executor",
-        metadata: { omo: { mode: "subagent", taskID: "task_other", spawnToken: "spawn_other" } },
+        metadata: { tldr: { mode: "subagent", taskID: "task_other", spawnToken: "spawn_other" } },
       },
     ] as HostSessionLike[]
     const { layout, store, ctx } = setup(sessions)
@@ -222,8 +222,8 @@ describe("recovery matrix", () => {
 
   test("uses a durable attach marker when the host session list is empty", async () => {
     const sessions: HostSessionLike[] = [
-      { id: "ses_main", metadata: { omo: { mode: "main" } } },
-      { id: "ses_orphan", parentID: "ses_main", agent: "executor", metadata: { omo: { mode: "subagent" } } },
+      { id: "ses_main", metadata: { tldr: { mode: "root" } } },
+      { id: "ses_orphan", parentID: "ses_main", agent: "executor", metadata: { tldr: { mode: "subagent" } } },
     ]
     const { layout, store, ctx } = setup(sessions, { listEmpty: true })
     const record = await createSpawning(store)
@@ -247,8 +247,8 @@ describe("recovery matrix", () => {
     writeFileSync(join(worktree, "dirty.txt"), "dirty\n")
 
     const { layout, store, ctx } = setup([
-      { id: "ses_main", metadata: { omo: { mode: "main" } } },
-      { id: "ses_worktree", parentID: "ses_main", agent: "executor", time: { busy: 1 }, metadata: { omo: { mode: "subagent" } } },
+      { id: "ses_main", metadata: { tldr: { mode: "root" } } },
+      { id: "ses_worktree", parentID: "ses_main", agent: "executor", time: { busy: 1 }, metadata: { tldr: { mode: "subagent" } } },
     ])
     const record = await createSpawning(store)
     const attached = await store.attachChild(record.id, "ses_worktree")

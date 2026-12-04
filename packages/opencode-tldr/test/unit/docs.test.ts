@@ -47,7 +47,7 @@ describe("docs agent profile", () => {
     const rules = childPermissions(defaultAgents.docs.permissions, layout, "execute")
     const denyAll = rules.findIndex((rule) => rule.action === "edit" && rule.resource === "*" && rule.effect === "deny")
     const allowDocs = rules.findIndex((rule) => rule.action === "edit" && rule.resource === "docs/**")
-    const control = rules.findIndex((rule) => rule.action === "edit" && rule.resource === ".omo/tasks/*")
+    const control = rules.findIndex((rule) => rule.action === "edit" && rule.resource === ".tldr/tasks/*")
     expect(denyAll).toBeGreaterThanOrEqual(0)
     expect(allowDocs).toBeGreaterThan(denyAll)
     expect(control).toBeGreaterThan(allowDocs)
@@ -71,7 +71,7 @@ describe("docs agent profile", () => {
           id: sessionID,
           parentID: "ses_main",
           agent: "docs",
-          metadata: { omo: { mode: "subagent", category: "writing" } },
+          metadata: { tldr: { mode: "subagent", category: "writing" } },
         }),
       },
       permission: { assert: async () => undefined },
@@ -122,8 +122,8 @@ describe("docs worktree and shell", () => {
       session: {
         get: async ({ sessionID }: { sessionID: string }) =>
           sessionID === "ses_main"
-            ? { id: sessionID, metadata: { omo: { mode: "execute" } } }
-            : { id: sessionID, parentID: "ses_main", metadata: { omo: { mode: "subagent" } } },
+            ? { id: sessionID, metadata: { tldr: { mode: "execute" } } }
+            : { id: sessionID, parentID: "ses_main", metadata: { tldr: { mode: "subagent" } } },
         create: async () => {
           calls.push({ op: "create" })
           return { id: "ses_child", parentID: "ses_main", location: { directory: projectRoot } }
@@ -174,7 +174,7 @@ describe("docs worktree and shell", () => {
     const ctx = {
       location: { directory: root, project: { id: "p", directory: root, canonical: root } },
       session: {
-        get: async () => ({ id: "ses_main", metadata: { omo: { mode: "execute" } } }),
+        get: async () => ({ id: "ses_main", metadata: { tldr: { mode: "execute" } } }),
         create: async () => {
           calls.push("create")
           return { id: "ses_child" }
@@ -217,7 +217,7 @@ describe("docs write boundary", () => {
     const { root, layout, config, log } = project()
     mkdirSync(join(root, "docs"), { recursive: true })
     mkdirSync(join(root, "src"), { recursive: true })
-    mkdirSync(join(root, ".omo", "tasks"), { recursive: true })
+    mkdirSync(join(root, ".tldr", "tasks"), { recursive: true })
     writeFileSync(join(root, "src", "index.ts"), "export {}\n")
     writeFileSync(join(root, "README.md"), "readme\n")
     symlinkSync(join(root, "src"), join(root, "docs", "link"))
@@ -229,7 +229,7 @@ describe("docs write boundary", () => {
     await expect(guard("write", { path: "docs/guide.md" })).resolves.toBeUndefined()
     await expect(guard("write", { path: "README.md" })).resolves.toBeUndefined()
     await expect(guard("write", { path: "src/index.ts" })).rejects.toThrow("E_PERMISSION_DENIED")
-    await expect(guard("write", { path: ".omo/tasks/escape.json" })).rejects.toThrow("E_PERMISSION_DENIED")
+    await expect(guard("write", { path: ".tldr/tasks/escape.json" })).rejects.toThrow("E_PERMISSION_DENIED")
     await expect(guard("write", { path: "docs/link/escape.ts" })).rejects.toThrow("E_PERMISSION_DENIED")
     await expect(guard("write", { content: "no target" })).rejects.toThrow("E_PERMISSION_DENIED")
     await expect(guardDocsWriteTool(deps, session(root, "executor") as never, { agent: "executor", tool: "write", input: { path: "src/index.ts" } })).resolves.toBeUndefined()

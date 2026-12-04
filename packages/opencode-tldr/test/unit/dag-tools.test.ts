@@ -48,8 +48,8 @@ async function setup() {
   const log = createLogger()
   const store = new TaskStore(layout, log)
   const sessions = new Map<string, any>([
-    ["ses_main", { id: "ses_main", parentID: null, agent: "main", location: { directory: root }, metadata: { omo: { mode: "main" } } }],
-    ["ses_child", { id: "ses_child", parentID: "ses_main", agent: "executor", location: { directory: root }, metadata: { omo: { mode: "subagent" } } }],
+    ["ses_main", { id: "ses_main", parentID: null, agent: "root", location: { directory: root }, metadata: { tldr: { mode: "root" } } }],
+    ["ses_child", { id: "ses_child", parentID: "ses_main", agent: "executor", location: { directory: root }, metadata: { tldr: { mode: "subagent" } } }],
   ])
   let seq = 0
   const ctx: any = {
@@ -153,7 +153,7 @@ describe("dag tool surface", () => {
     expect(started.output.runID).toMatch(/^dagrun_/)
   })
 
-  test(".omo/dag and .omo/memory are control paths", async () => {
+  test(".tldr/dag and .tldr/memory are control paths", async () => {
     const state = await setup()
     expect(isControlPath(state.layout, join(state.layout.dag, "runs", "x.json"))).toBe(true)
     expect(isControlPath(state.layout, join(state.layout.memory, "repo", "system", "persona.md"))).toBe(true)

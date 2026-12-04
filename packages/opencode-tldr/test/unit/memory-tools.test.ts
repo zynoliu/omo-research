@@ -39,8 +39,8 @@ function setup(enabled = true) {
   const layout = createLayout(root, config)
   const log = createLogger()
   const sessions = new Map<string, any>([
-    ["ses_main", { id: "ses_main", parentID: null, agent: "main", location: { directory: root }, metadata: { omo: { mode: "main" } } }],
-    ["ses_child", { id: "ses_child", parentID: "ses_main", agent: "executor", location: { directory: root }, metadata: { omo: { mode: "subagent" } } }],
+    ["ses_main", { id: "ses_main", parentID: null, agent: "root", location: { directory: root }, metadata: { tldr: { mode: "root" } } }],
+    ["ses_child", { id: "ses_child", parentID: "ses_main", agent: "executor", location: { directory: root }, metadata: { tldr: { mode: "subagent" } } }],
   ])
   const ctx = {
     location: { directory: root, project: { id: "prj_tools", directory: root, canonical: root } },
@@ -92,7 +92,7 @@ describe("memory tool surface", () => {
         reason: "remember the test command",
         file_path: "reference/projects/test-command.md",
         description: "The project test command is bun test",
-        file_text: "Run bun test from packages/omo-v2.\n",
+        file_text: "Run bun test from packages/opencode-tldr.\n",
       },
       { sessionID: "ses_main" },
     )
@@ -165,7 +165,7 @@ describe("auto recall", () => {
           command: "create",
           path: "reference/projects/tooling.md",
           description: "The project test runner is bun test",
-          body: "Use bun test in packages/omo-v2.\n",
+          body: "Use bun test in packages/opencode-tldr.\n",
         },
       },
     )
@@ -193,7 +193,7 @@ describe("auto recall", () => {
           command: "create",
           path: "reference/projects/zh.md",
           description: "项目测试命令是 bun test",
-          body: "在 packages/omo-v2 运行 bun test。\n",
+          body: "在 packages/opencode-tldr 运行 bun test。\n",
         },
       },
     )

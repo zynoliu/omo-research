@@ -48,7 +48,7 @@ function host(meta: Record<string, unknown>, child = false) {
       get: async ({ sessionID }: { sessionID: string }) => ({
         id: sessionID,
         parentID: child ? "ses_main" : null,
-        metadata: { omo: meta },
+        metadata: { tldr: meta },
       }),
       update: async () => undefined,
       create: async () => undefined,
@@ -200,7 +200,7 @@ describe("task terminal states", () => {
     await expect(assertMainSession(ctx, createLogger(), { sessionID: "ses_child" })).rejects.toThrow(
       "E_PERMISSION_DENIED",
     )
-    await expect(assertMainSession(host({ mode: "main" }, false), createLogger(), { sessionID: "ses_main" })).resolves.toBeUndefined()
+    await expect(assertMainSession(host({ mode: "root" }, false), createLogger(), { sessionID: "ses_main" })).resolves.toBeUndefined()
   })
 })
 

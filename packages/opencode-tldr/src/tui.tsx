@@ -109,7 +109,7 @@ async function runInterviewLocal(context: Context): Promise<void> {
 }
 
 export default {
-  id: "omo-v2.tui",
+  id: "opencode-tldr.tui",
   setup(context: Context) {
     context.keymap.layer(() => ({
       mode: "global",

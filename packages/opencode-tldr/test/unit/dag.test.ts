@@ -52,9 +52,9 @@ function fakeHost(root: string, options: { failCreate?: number } = {}) {
   sessions.set("ses_main", {
     id: "ses_main",
     parentID: null,
-    agent: "main",
+    agent: "root",
     location: { directory: root },
-    metadata: { omo: { mode: "main" } },
+    metadata: { tldr: { mode: "root" } },
   })
   const ctx: any = {
     location: { directory: root, project: { id: "prj_dag", directory: root, canonical: root } },
@@ -419,7 +419,7 @@ describe("dag scheduler", () => {
     expect(record?.worktree).toBe(scope?.worktree)
     expect(record?.writeScopeID).toBe(scope?.id)
     const child = [...state.host.sessions.values()].find((session) => session.parentID === "ses_main")
-    expect(child.metadata.omo.writeScopeID).toBe(scope?.id)
+    expect(child.metadata.tldr.writeScopeID).toBe(scope?.id)
     expect(canonicalRoot(child.location.directory)).toBe(scope?.worktree)
     const done = await complete(state, run.id, "w")
     expect(done.status).toBe("completed")

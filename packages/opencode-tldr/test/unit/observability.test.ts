@@ -13,7 +13,7 @@ function setup() {
   const project = mkdtempSync(join(tmpdir(), "omo-observability-"))
   const layout = createLayout(project, defaultConfig(project))
   const store = new TaskStore(layout, createLogger())
-  const session = { id: "ses_main", location: { directory: project }, metadata: { omo: { mode: "main" } } }
+  const session = { id: "ses_main", location: { directory: project }, metadata: { tldr: { mode: "root" } } }
   const ctx = {
     location: { directory: project, project: { id: "p", directory: project, canonical: project } },
     options: {},
@@ -75,7 +75,7 @@ describe("observability RPC", () => {
     })
     const handlers = createObservabilityHandlers({ ctx, layout, store, bootEpoch: "boot_test", log: createLogger() })
     const status = (await handlers.status({ sessionID: session.id })) as any
-    expect(status.mode).toBe("main")
+    expect(status.mode).toBe("root")
     expect(status.tasks.spawning).toBe(1)
     const tasks = (await handlers.tasks({ sessionID: session.id })) as any
     expect(tasks.tasks[0].id).toBe(record.id)
@@ -95,7 +95,7 @@ describe("observability RPC", () => {
     const boulder = (await handlers.boulder({ sessionID: session.id })) as any
     expect(boulder.boulder).toBeNull()
     const mode = (await handlers.mode({ sessionID: session.id })) as any
-    expect(mode.mode).toBe("main")
+    expect(mode.mode).toBe("root")
     await store.note(record.id, "running", { message: "rpc event" })
     const events = (await handlers.events({ sessionID: session.id, limit: 10 })) as any
     expect(events.events.some((event: any) => event.type === "running" && event.taskID === record.id)).toBe(true)

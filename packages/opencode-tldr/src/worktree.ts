@@ -24,10 +24,10 @@ export type WorktreeStatus = {
 }
 
 const GIT_ENV = {
-  GIT_AUTHOR_NAME: "omo-v2",
-  GIT_AUTHOR_EMAIL: "omo-v2@local.invalid",
-  GIT_COMMITTER_NAME: "omo-v2",
-  GIT_COMMITTER_EMAIL: "omo-v2@local.invalid",
+  GIT_AUTHOR_NAME: "opencode-tldr",
+  GIT_AUTHOR_EMAIL: "opencode-tldr@local.invalid",
+  GIT_COMMITTER_NAME: "opencode-tldr",
+  GIT_COMMITTER_EMAIL: "opencode-tldr@local.invalid",
 }
 
 export function worktreeProject(ctx: HostContextLike): { id: string; canonical: string } {
@@ -306,7 +306,7 @@ export function recordWorktreeMerge(
     worktree: requireDirectory(directory),
     kept: true,
     merged: true,
-    worktreeOmo: existsSync(join(directory, ".omo")),
+    worktreeOmo: existsSync(join(directory, ".tldr")),
     ...merged,
   })
   return path

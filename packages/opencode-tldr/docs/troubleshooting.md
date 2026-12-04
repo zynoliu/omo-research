@@ -8,7 +8,7 @@
 
 1. 确认 `opencode --version` 是 `v2.4.2`，并且用 `--standalone` 走隔离 server。
 2. 确认 `opencode.jsonc` 的 `plugins` 指向本包绝对路径。
-3. 看项目 `.omo/state/config-error.json`。Phase 1 在 config 校验失败时写这个文件并抛出错误。
+3. 看项目 `.tldr/state/config-error.json`。Phase 1 在 config 校验失败时写这个文件并抛出错误。
 4. 确认 `limits.verificationCommands` 至少一条。
 
 ## 常见错误码
@@ -31,7 +31,7 @@
 | `E_MODEL_QUOTA` | provider 余额/配额不足 | 切 fallback 或充值，不是模型不存在 |
 | `E_PERMISSION_DENIED` | 控制面写入、main 写业务文件、子会话调控制工具、docs 写非文档路径 | 用 `task`/`/quick` 或对应命令；docs 只写 `docs/**`、`README.md`、`CHANGELOG.md`、`AGENTS.md` |
 | `E_SHELL_POLICY` | shell argv/flag/路径被拒 | 改用允许的只读命令或配置的 verificationCommands |
-| `E_STORAGE_LOCKED` | 文件锁被占用 | 等 stale 清理或检查 `.omo/locks` |
+| `E_STORAGE_LOCKED` | 文件锁被占用 | 等 stale 清理或检查 `.tldr/locks` |
 | `E_STORAGE_CORRUPT` | 持久 JSON 损坏 | 从备份/事件重建 |
 | `E_RECOVERY_ORPHAN` | 重启后 child 结果需要 main 复核 | `/tasks` 查看，不要当成功 |
 | `E_WRITE_SCOPE` | scope 不存在、伪造 ID、绑定不一致、child cwd/metadata 与 scope worktree 不一致、已 revoked/closed、`maxTasks` 用尽、创建时未注册或指向项目根 | 不要把 scope 传给 `task`；由内部 admission 重新创建合法 scope |
@@ -56,7 +56,7 @@ Phase 1 的 shell 是 argv 级守卫，不是 shell 解释器：
 
 ## 计划模式写不了业务文件
 
-这是设计行为。plan 模式只允许 `.omo/plans/*`，progress sidecar 也 deny。业务写入在 `/execute` 后由 executor 子会话完成。
+这是设计行为。plan 模式只允许 `.tldr/plans/*`，progress sidecar 也 deny。业务写入在 `/execute` 后由 executor 子会话完成。
 
 ## `/execute` 后 main 写不了文件
 
@@ -76,7 +76,7 @@ Phase 1 的 shell 是 argv 级守卫，不是 shell 解释器：
 
 ## 仍然无法定位
 
-1. 看 `.omo/logs/plugin.jsonl`（或 `OMO_V2_LOG` 指定的文件）。
-2. 看 `.omo/state/recovery-<bootEpoch>.json`。
+1. 看 `.tldr/logs/plugin.jsonl`（或 `TLDR_LOG` 指定的文件）。
+2. 看 `.tldr/state/recovery-<bootEpoch>.json`。
 3. 看 `/tasks`、`/task <id>`、`/status`。
 4. 用 `bun test` 与 `bun test/no-false-success.ts <project> <slug>` 复现证据问题。

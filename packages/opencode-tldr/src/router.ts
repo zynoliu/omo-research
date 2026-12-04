@@ -96,8 +96,8 @@ function modelChain(
   const suggested =
     category && !agent.modelLocked ? category.modelSuggested === true : agent.modelSuggested === true
   const fallbackTail = [
-    config.main.model,
-    ...(config.main.fallback ?? []),
+    config.root.model,
+    ...(config.root.fallback ?? []),
     ...(parentModel ? [parentModel] : []),
   ]
   const ordered =

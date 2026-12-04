@@ -83,7 +83,7 @@ function canonicalArtifact(
   if (!within(layout.project, path)) {
     if (!extraRoot || !within(extraRoot, path))
       fail("E_EVIDENCE_MISSING", `artifact escapes project: ${summaryPath}`)
-    if (within(join(extraRoot, ".omo"), path))
+    if (within(join(extraRoot, ".tldr"), path))
       fail("E_EVIDENCE_MISSING", `artifact cannot be worktree control state: ${summaryPath}`)
     return { path, rel: path }
   }

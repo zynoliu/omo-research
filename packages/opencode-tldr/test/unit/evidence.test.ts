@@ -23,10 +23,10 @@ const artifact = { artifactID: "art_1", summaryPath: "summary.txt" }
 describe("evidence ledger", () => {
   test("artifact symlink into plugin state is rejected", () => {
     const { project, layout } = setup()
-    mkdirSync(join(project, ".omo", "state"), { recursive: true })
-    writeFileSync(join(project, ".omo", "state", "secret.json"), "plugin state")
-    symlinkSync(join(project, ".omo", "state", "secret.json"), join(project, "alias.txt"))
-    symlinkSync(join(project, ".omo", "state"), join(project, "statelink"))
+    mkdirSync(join(project, ".tldr", "state"), { recursive: true })
+    writeFileSync(join(project, ".tldr", "state", "secret.json"), "plugin state")
+    symlinkSync(join(project, ".tldr", "state", "secret.json"), join(project, "alias.txt"))
+    symlinkSync(join(project, ".tldr", "state"), join(project, "statelink"))
     expect(() =>
       appendLedger(layout, "test-plan", {
         planItemID: "item_1",
@@ -132,14 +132,14 @@ describe("evidence ledger", () => {
 
   test("plugin state and plan/progress files cannot be PASS artifacts", () => {
     const { project, layout } = setup()
-    writeFileSync(join(project, ".omo", "plans", "x.progress.json"), "{}\n")
+    writeFileSync(join(project, ".tldr", "plans", "x.progress.json"), "{}\n")
     expect(() =>
       appendLedger(layout, "test-plan", {
         planItemID: "item_1",
         verdict: "PASS",
         summary: "done",
         commands: [command],
-        artifactSummaries: [{ artifactID: "progress", summaryPath: ".omo/plans/x.progress.json" }],
+        artifactSummaries: [{ artifactID: "progress", summaryPath: ".tldr/plans/x.progress.json" }],
       }),
     ).toThrow("E_EVIDENCE_MISSING")
   })

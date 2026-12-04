@@ -17,7 +17,7 @@ import { TeamStore } from "./team/store"
 import { OMO_RPC } from "./rpc-definition"
 
 export function projectLogger(layout: Layout): Logger {
-  const extra = process.env.OMO_V2_LOG
+  const extra = process.env.TLDR_LOG
   const primary = createLogger(logPath(layout))
   if (!extra || extra === logPath(layout)) return primary
   const secondary = createLogger(extra)
@@ -139,11 +139,11 @@ export function createObservabilityHandlers(deps: ObservabilityDeps): Record<str
         const tasks = deps.store.list()
         const boulder = meta.planID ? readBoulder(deps.layout, meta.planID) : undefined
         return {
-          plugin: "omo-v2",
+          plugin: "opencode-tldr",
           bootEpoch: deps.bootEpoch,
           project: deps.layout.project,
           sessionID: input.sessionID,
-          mode: meta.mode ?? "main",
+          mode: meta.mode ?? "root",
           planID: meta.planID ?? null,
           planHash: meta.planHash ?? null,
           boulder: boulder
@@ -187,7 +187,7 @@ export function createObservabilityHandlers(deps: ObservabilityDeps): Record<str
       invoke("mode", input, async () => {
         const session = await scopedSession(deps, input.sessionID)
         const meta = metaOf(session)
-        return { sessionID: input.sessionID, mode: meta.mode ?? "main", planID: meta.planID ?? null, quickID: meta.quickID ?? null }
+        return { sessionID: input.sessionID, mode: meta.mode ?? "root", planID: meta.planID ?? null, quickID: meta.quickID ?? null }
       }),
     events: (input) =>
       invoke("events", input, async () => {

@@ -48,8 +48,8 @@ export function reflectionRunsDir(deps: ReflectionDeps): string {
 }
 
 export function reflectionWorktreeRoot(project: string): string {
-  const override = process.env.OMO_V2_MEMORY_WORKTREE_ROOT
-  const base = override ? join(override, projectKey(project)) : join(homedir(), ".omo", "omo-v2", "memory-worktrees", projectKey(project))
+  const override = process.env.TLDR_MEMORY_WORKTREE_ROOT
+  const base = override ? join(override, projectKey(project)) : join(homedir(), ".tldr", "opencode-tldr", "memory-worktrees", projectKey(project))
   return base
 }
 
@@ -70,7 +70,7 @@ function writeRegistry(deps: ReflectionDeps, entry: MemoryWorktreeEntry): void {
 }
 
 function mirrorScope(store: MemoryStore, scope: WriteScopeRecord): void {
-  const dir = join(store.repo, ".omo", "scopes")
+  const dir = join(store.repo, ".tldr", "scopes")
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   writeJsonAtomic(join(dir, `${scope.id}.json`), scope)
 }

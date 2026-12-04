@@ -53,7 +53,7 @@ function teamRecord(layout: ReturnType<typeof createLayout>, members: string[] =
 }
 
 describe("team store and state derivation", () => {
-  test("stores a team under .omo/team and keeps a monotonic event sequence", () => {
+  test("stores a team under .tldr/team and keeps a monotonic event sequence", () => {
     const { layout } = setup()
     const store = new TeamStore(layout)
     const team = store.createTeam(teamRecord(layout))
@@ -184,7 +184,7 @@ describe("team mailbox ack on settle", () => {
       session: {
         get: async ({ sessionID }: { sessionID: string }) => ({
           id: sessionID,
-          metadata: { omo: { teamRunID: team.id } },
+          metadata: { tldr: { teamRunID: team.id } },
         }),
         context: async () => [{ role: "user", content: [{ type: "text", text: `id=${msg.messageID}` }] }],
       },
@@ -212,7 +212,7 @@ describe("team prune and archive", () => {
     const taskStore = new TaskStore(layout, createLogger())
     const ctx = {
       session: {
-        get: async ({ sessionID }: { sessionID: string }) => ({ id: sessionID, metadata: { omo: { mode: "main" } } }),
+        get: async ({ sessionID }: { sessionID: string }) => ({ id: sessionID, metadata: { tldr: { mode: "root" } } }),
       },
     } as any
     const deps: TeamDeps = { ctx, layout, config, store: taskStore, log: createLogger(), bootEpoch: "b" }
