@@ -46,7 +46,7 @@ export function registerMemoryCommands(
   deps: MemoryCommandDeps,
 ): void {
   const add = (name: string, description: string, execute: (input: Invocation) => Promise<void>) =>
-    editor.add({ name, description, execute })
+    editor.add({ name, description: `(omo-v2) ${description}`, execute })
 
   add("memory-status", "Show memory scope, repos, HEAD, dirty state, counts and the last receipt.", async (input) => {
     await assertMain(deps, input.sessionID)

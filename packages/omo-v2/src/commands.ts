@@ -59,7 +59,7 @@ async function planPathFor(layout: Layout, plan: LoadedPlan): Promise<string> {
 
 export function registerCommands(editor: { add: (definition: unknown) => void }, deps: CommandDeps): void {
   const add = (name: string, description: string, execute: (input: CommandInvocation) => Promise<void>) =>
-    editor.add({ name, description, execute })
+    editor.add({ name, description: `(omo-v2) ${description}`, execute })
 
   add("plan", "Enter plan mode; explore, clarify if needed, and write one plan file.", async (input) => {
     const session = await getSession(deps.ctx, input.sessionID)

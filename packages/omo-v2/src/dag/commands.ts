@@ -35,7 +35,7 @@ export function registerDagCommands(
   deps: DagCommandDeps,
 ): void {
   const add = (name: string, description: string, execute: (input: Invocation) => Promise<void>) =>
-    editor.add({ name, description, execute })
+    editor.add({ name, description: `(omo-v2) ${description}`, execute })
 
   add("dag-status", "Show one DAG run or the active runs: /dag-status [runID].", async (input) => {
     await assertMain(deps, input.sessionID)
