@@ -1,14 +1,12 @@
 # omo-v2
 
-OpenCode V2 的 OmO 插件 Phase 1 walking skeleton。目标是把 OmO 的计划、执行、任务、证据与恢复语义落到 OpenCode V2 的公开插件 API 上，不 fork 宿主。
-
-当前支持 OpenCode **2.4.2**（`opencode v2.4.2`）。
+面向 OpenCode V2（当前支持 **OpenCode 2.4.2**，`opencode v2.4.2`）的 OmO V2 插件：在不 fork 宿主的前提下，把 Intent Gate、`ulw-plan` 按需访谈与 A/B/C 评审闭环、`ulw-execute` 严格证据与五道门、任务状态机、WriteScope 与恢复语义完整落到 OpenCode V2 公开插件 API 上。
 
 ## 能力
 
-- 单入口 `main`：隐藏宿主内置 `build` 和 `plan`，可见 primary 只有 `main`。
+- 单入口 `main`：隐藏宿主内置 `build` 和 `plan`，可见 primary 只有 `main`，内置 Intent Gate 与用户语言自动对齐。
 - 模式：`main`、`plan`、`execute`、`review`、`quick`，写入 session metadata，命令层切换权限。
-- 计划：YAML frontmatter 计划文件、canonical `planHash`、项目内 `.omo/approvals/<planID>.json` 批准权威。
+- 计划与评审：`/plan <request>` 先探索仓库，遇欠指定需求强制先澄清访谈再落盘 `.omo/plans/<slug>.md`；支持 Option A（直接 `/execute`）、Option B（轻量正交并行评审）、Option C（多轮对抗 `hyperplan` 评审，Bounded Convergence 上限 5 轮）。`/execute` 自动审批最新计划，无需先手动 `/approve`。
 - 任务：`task` 工具通过公开 `session.create({parentID})` + `session.prompt({resume:true})` 创建子会话；TaskRecord 状态机与 TaskEvent 可重放。child 结束后停在 `waiting`，main 必须用 `task_complete` 绑定同 task 的 PASS ledger 才进入 `succeeded`，或用 `task_fail` 记 `failed`。
 - 评审角色：`plan-consultant`、`plan-reviewer`、`code-reviewer`、`qa`、`gate` 全部是只读 subagent；`review_report` 把报告写到 `.omo/artifacts/reviews`。`/review` 进入真正只读的 review 模式并启动 `code-reviewer`，报告落盘后才能作为 plan task 的 merge 输入。
 - Docs：`docs` subagent 只读源码、只写文档路径；与 executor 的写权限边界不同，因此按 tool 边界使用独立 agent，而不是 writing category。
@@ -27,22 +25,28 @@ OpenCode V2 的 OmO 插件 Phase 1 walking skeleton。目标是把 OmO 的计划
 opencode --version   # 期望 v2.4.2
 ```
 
-2. 在 OpenCode 配置的 `plugins` 中加入本包绝对路径（`opencode.jsonc`）：
+2. 在 OpenCode 配置的 `plugin` 中加入本包绝对路径（`opencode.jsonc`；若需在 UI 中使用 `todowrite` 同步任务进度，建议开启 `experimental.todo`）：
 
 ```jsonc
 {
-  "plugins": ["/absolute/path/to/packages/omo-v2"]
+  "$schema": "https://opencode.ai/config.json",
+  "plugin": ["/absolute/path/to/packages/omo-v2/src/index.ts"],
+  "experimental": {
+    "todo": true
+  }
 }
 ```
 
-3. 提供 OmO 配置。Phase 1 要求至少一条验证命令，否则插件以 `E_CONFIG` 拒绝加载：
+3. （可选）提供 OmO 配置。`limits.verificationCommands` 为可选配置；单模型场景只需指定 `agents.main.model` 即可启动：
 
 ```jsonc
 // ~/.omo/omo-v2.jsonc（全局）或项目 .omo/omo-v2.jsonc（只能收窄）
 {
   "schemaVersion": 1,
-  "limits": {
-    "verificationCommands": [{ "argv": ["bun", "test"] }]
+  "agents": {
+    "main": {
+      "model": { "providerID": "opencode-go", "id": "iceman-contributor-free" }
+    }
   }
 }
 ```
@@ -62,16 +66,15 @@ opencode --standalone debug agents
 
 ```text
 /plan Add retry to fetch.ts
-# 回答七问：main 调 plan_interview，写草稿 .omo/plans/<slug>.md
-# 或使用 TUI 表单命令 /plan-form
-/approve
+# 1. 探索代码库；仅在需求存在真实歧义/开放分叉时先访谈澄清
+# 2. 写入 .omo/plans/<slug>.md 后给出 A(/execute) / B(正交评审) / C(hyperplan 评审)
 /execute
 /tasks
 ```
 
-TUI 图形表单是同一插件包的 `./tui` 入口。服务端入口加载后，OpenCode 2.4.2 会从 server plugin 的 `features.tui` 自动发现它，不需要把 TUI 入口再列一遍。`/plan-form` 逐题打开七个 dialog，提交后写同一份草稿计划。没有 TUI 时仍可使用 `/plan` + `plan_interview`。
+`/plan` 模式下仅 `.omo/plans/*.md` 可写，写入任何业务文件会被 `E_PLAN_MODE_READONLY` 明确拦截并提示运行 `/execute` 或 `/cancel`；同时禁止模型在聊天中直接吐出业务代码让用户复制粘贴。`/execute` 自动批准当前最新计划（不会误绑旧计划），执行模式下 `main` 通过 `task` 委派 `executor` 并在 `todowrite` 可用时同步计划进度。`/approve` 仍保留作为可选的预批准命令。
 
-`/plan` 只允许写计划目录；`/execute` 只认与当前 canonical `planHash` 匹配的项目内批准记录。执行模式下 `main` 不能直接写业务文件，写操作通过 `task` 委派 `executor`。
+如需使用 TUI 图形访谈表单，可通过 `/plan-form` 逐题打开七问弹窗，提交后同样写入草稿计划。
 
 ## 自动化
 
@@ -129,7 +132,7 @@ curl -u opencode:<password> -X POST http://127.0.0.1:<port>/api/session/<sid>/co
 - `WriteScope` 绑定一个宿主 worktree 与 run/parent/project/node/TTL/`maxTasks`；记录和 receipt 写在 `.omo/scopes/`，该目录属于控制面，模型 `write/edit/patch` 被 deny。
 - 只对内部门开放：`spawnTask` 的第四个参数 `SpawnInternals` 携带 `writeScopeID`/`runID`/`nodeID`/`worktreePath`；公开 `task` 工具 schema 不新增任何 scope、root 或路径字段。
 - DAG 写节点必须 `write: true` 且 `worktree: true`；`admitDagWriteNode` 固定按 worktree -> scope -> child 顺序 admission，失败不 spawn 且保留 worktree 供审计。`dag_start` 工具与调度器属于 P3.3。
-- 运行时三层：scoped child 的 permissions 先 deny，再放行 worktree 绝对/相对写路径，并 deny 项目 raw/canonical/relative 路径；宿主对相对工具路径的匹配需要 `edit *`/`**` relative allow，项目和控制面 deny 仍在最后，`tool.execute.before` 是精确 worktree 边界。`tool.execute.before` 解析 `write`/`edit`/`patch` 目标，没有可解析目标时 fail closed，越界返回 `E_WRITE_SCOPE_PATH`，控制面先返回 `E_PERMISSION_DENIED`；scoped shell 以 worktree 为 root 并使用 `verify` profile，只允许 exact verificationCommands 和只读命令，`bun run`/`bun x` 不再因 write profile 放行；argv 策略不变。
+- 运行时三层：scoped child 的 permissions 先 deny，再放行 worktree 绝对/相对写路径，并 deny 项目 raw/canonical/relative 路径；宿主对相对工具路径的匹配需要 `edit *`/`**` relative allow，项目和控制面 deny 仍在最后，`tool.execute.before` 是精确 worktree 边界。`tool.execute.before` 解析 `write`/`edit`/`patch` 目标，没有可解析目标时 fail closed，越界返回 `E_WRITE_SCOPE_PATH`，控制面先返回 `E_PERMISSION_DENIED`；scoped shell 以 worktree 为 root 并使用 `write` profile（允许项目内常见测试与构建命令，禁止破坏性命令、shell 元字符与路径逃逸）。
 - `sendTask`/`resumeTask` 要求 scope 仍 active；`revokeWriteScopeAndCancelTasks` 撤销 scope 并中断其未完成任务，worktree 保留；setup 恢复只把过期 scope 标 `expired`，不自动关闭 active scope。
 
 ## Phase 3 P3.2 Memory
