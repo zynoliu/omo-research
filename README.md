@@ -65,6 +65,11 @@ opencode --version
 
 > **关于 Skill**：`omo-v2` 本身**不注册也不内置任何 `SKILL.md` / 插件 Skill**（规划、执行与评审协议已内嵌于插件模式提示词中）。在 OpenCode 中看到的其他 Skill 均来自用户或项目自身配置，并非 `omo-v2` 注入。
 
+### 第三方 Skill 搭配建议
+
+- **推荐搭配（垂直/代码规范类，不抢流程控制权）**：例如极简反过度设计（如 `ponytail`）、前端审美/去 AI 味（如 `design-taste-frontend`、`unslop`）或特定语言/框架规范类 Skill。建议以**纯 `SKILL.md` / 规则**形式按需加载，**避免再以第二个 OpenCode 插件的形式叠加**，以免与 `omo-v2` 的命令和上下文冲突。
+- **不建议叠加（通用工作流/多代理编排类）**：避免同时启用同样接管 plan/execute/todo/subagent 循环的框架型 Skill，防止与 `omo-v2` 内置状态机和门禁规则互相覆盖。
+
 | 分类 | 命令 | 说明 |
 | --- | --- | --- |
 | **核心工作流** | `/plan [需求]` | 进入只读规划模式：探索 -> 按需访谈 -> `.omo/drafts/` 草稿确认 -> 落盘 `.omo/plans/`（含 `Wave` + `F1–F4`） |

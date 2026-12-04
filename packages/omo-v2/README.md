@@ -198,6 +198,7 @@ team 的嵌套与 depth 2、跨设备同步、TUI 写操作、todo-runner、完�
 ## Skill 与命令清单
 
 - **Skill**：`omo-v2` **不自带、也不向宿主注入任何 Skill**（核心工作流已在插件模式指令与代理提示词中内嵌）。OpenCode 里出现的其他 Skill 均来自你本地的用户/项目配置。
+  - 第三方 Skill 建议优先搭配垂直领域/代码质量规范类（如 `ponytail`、`design-taste-frontend`、`unslop`），以**纯 `SKILL.md` 形式**加载，避免以第二插件形式或叠加另一套 plan/execute 编排框架与 `omo-v2` 冲突。
 - **核心命令**（10 个）：`/plan`、`/execute`（支持 `<slug|id|path>` 与 `--worktree`）、`/cancel`、`/stop-continuation`、`/review`、`/quick`、`/approve`、`/status`、`/tasks`、`/task`。
 - **TUI 命令**（6 个）：`/omo`、`/omo-plan`、`/omo-ledger`、`/omo-artifacts`、`/omo-team`、`/plan-form`。
 - **可选模块命令**：
