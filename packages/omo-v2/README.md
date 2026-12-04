@@ -205,6 +205,16 @@ team 的嵌套与 depth 2、跨设备同步、TUI 写操作、todo-runner、完�
   - DAG：`/dag-status`、`/dag-list`、`/dag-pause`、`/dag-resume`、`/dag-cancel`
   - Team（仅 `team.enabled: true` 时注册）：`/team`、`/team-status`、`/team-list`、`/team-close`、`/team-cancel`、`/team-prune`
 
+## 推荐接入的 MCP
+
+`omo-v2` 不自动向宿主注入外部 MCP，建议在 `opencode.jsonc` 按需接入与插件互补的 MCP：
+
+- **强推必装（远程免部署）**：
+  - `context7`：`https://mcp.context7.com/mcp`（查询最新官方文档）
+  - `grep_app`：`https://mcp.grep.app`（跨开源仓库检索实现）
+- **中大型项目推荐**：对应语言的 **LSP MCP**、**`ast-grep` MCP**、**CodeGraph MCP**（提升 `/plan` 影响半径分析与重构准确率）。
+- **无需重复装**：文件读写/Git/终端类 MCP 与额外浏览器 MCP（直接使用宿主原生工具与 `qa_browser`）。
+
 ## 测试
 
 ```bash

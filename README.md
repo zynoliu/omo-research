@@ -81,6 +81,23 @@ opencode --version
 | | `/dag-*` | DAG 调度命令（`dag.enabled: false` 默认关闭） |
 | | `/team`、`/team-*` | 团队协同命令（仅 `team.enabled: true` 时注册） |
 
+## 推荐接入的 MCP
+
+`omo-v2` 遵循 OpenCode v2 插件规范，不直接注入外部 MCP Server；建议在 `opencode.jsonc` 按需接入以下与插件能力互补（不重复）的 MCP：
+
+```jsonc
+{
+  "mcp": {
+    "context7": { "type": "remote", "url": "https://mcp.context7.com/mcp" },
+    "grep_app": { "type": "remote", "url": "https://mcp.grep.app" }
+  }
+}
+```
+
+- **强推必装**：`context7`（最新三方库官方 API 文档）、`grep_app`（GitHub 开源仓库检索）。
+- **中大型仓库推荐**：对应语言的 **LSP MCP**（精准定义/引用/类型诊断）、**`ast-grep` MCP**（语法树结构搜索与重构）、**CodeGraph MCP**（跨模块调用链与影响面分析）。
+- **无需重复装**：基础文件/Git/终端类 MCP（OpenCode 原生工具已覆盖）及额外浏览器 MCP（直接用 OpenCode 宿主自带能力 + `qa_browser`）。
+
 ## 运行测试
 
 ```bash
