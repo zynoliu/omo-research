@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readdirSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, unlinkSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { dirname, isAbsolute, join, relative } from "node:path"
 import type { Layout } from "./storage/layout"
 import { ledgerDir, taskPath } from "./storage/layout"
@@ -363,10 +364,31 @@ function replayCwd(layout: Layout, commandCwd: string | undefined, task: TaskRec
   fail("E_REPLAY_FAILED", `recorded command cwd is outside the project/worktree: ${commandCwd}`)
 }
 
+function findInPath(bin: string): string | undefined {
+  const probe = Bun.spawnSync(["which", bin], { stdout: "pipe", stderr: "ignore" })
+  if (probe.exitCode !== 0) return undefined
+  const out = new TextDecoder().decode(probe.stdout).trim()
+  return out || undefined
+}
+
+function noNetworkCommand(argv: string[]): string[] {
+  if (process.platform === "darwin") {
+    if (!existsSync("/usr/bin/sandbox-exec"))
+      fail("E_REPLAY_FAILED", "no no-network sandbox is available; refusing to replay without one")
+    return ["/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)(deny network*)", "--", ...argv]
+  }
+  if (process.platform === "linux") {
+    const unshare = findInPath("unshare")
+    if (unshare) return [unshare, "--net", "--map-root-user", "--", ...argv]
+    const bwrap = findInPath("bwrap")
+    if (bwrap) return [bwrap, "--unshare-net", "--bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--", ...argv]
+    fail("E_REPLAY_FAILED", "no no-network sandbox is available on Linux (install util-linux unshare or bubblewrap bwrap)")
+  }
+  fail("E_REPLAY_FAILED", `no no-network sandbox is available on platform ${process.platform}`)
+}
+
 async function runNoNetwork(argv: string[], cwd: string, timeoutMs = 30_000) {
-  if (!existsSync("/usr/bin/sandbox-exec"))
-    fail("E_REPLAY_FAILED", "no no-network sandbox is available; refusing to replay without one")
-  const sandbox = ["/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)(deny network*)", "--", ...argv]
+  const sandbox = noNetworkCommand(argv)
   const started = Date.now()
   const proc = Bun.spawn(sandbox, {
     cwd,
@@ -389,6 +411,70 @@ async function runNoNetwork(argv: string[], cwd: string, timeoutMs = 30_000) {
   return { argv: sandbox, stdout, stderr, exitCode, timedOut, durationMs: Date.now() - started }
 }
 
+async function prepareReplayWorkspace(
+  deps: ReplayDeps,
+  task: TaskRecord | undefined,
+): Promise<{ replayRoot: string; mode: "host" | "git" | "inplace" }> {
+  try {
+    const replayRoot = await createWorktree(deps, randomId("replay"))
+    return { replayRoot, mode: "host" }
+  } catch (hostError) {
+    deps.log.debug("gate.replay.worktree.host_fallback", { error: String(hostError) })
+  }
+
+  const stage = mkdtempSync(join(tmpdir(), "tldr-replay-"))
+  const gitAdd = Bun.spawnSync(["git", "-C", deps.layout.project, "worktree", "add", "--detach", stage, "HEAD"], {
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  if (gitAdd.exitCode === 0) {
+    return { replayRoot: stage, mode: "git" }
+  }
+  rmSync(stage, { recursive: true, force: true })
+
+  const fallbackDir = task?.worktree && existsSync(task.worktree) ? task.worktree : deps.layout.project
+  return { replayRoot: fallbackDir, mode: "inplace" }
+}
+
+function hydrateNodeModules(
+  layout: Layout,
+  task: TaskRecord | undefined,
+  replayRoot: string,
+  cwd: string,
+): Array<() => void> {
+  const cleanups: Array<() => void> = []
+  const sourceRoot = task?.worktree && existsSync(task.worktree) ? task.worktree : layout.project
+  const dirs = new Set<string>([replayRoot, cwd])
+  try {
+    for (const entry of readdirSync(sourceRoot, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue
+      if (entry.name === ".git" || entry.name === ".tldr" || entry.name === "node_modules") continue
+      if (existsSync(join(sourceRoot, entry.name, "node_modules"))) {
+        dirs.add(join(replayRoot, entry.name))
+      }
+    }
+  } catch {
+    // ignore readdir errors
+  }
+  for (const targetDir of dirs) {
+    const rel = relative(replayRoot, targetDir)
+    const sourceMods = rel ? join(sourceRoot, rel, "node_modules") : join(sourceRoot, "node_modules")
+    const targetMods = join(targetDir, "node_modules")
+    if (existsSync(sourceMods) && !existsSync(targetMods)) {
+      mkdirSync(targetDir, { recursive: true })
+      symlinkSync(sourceMods, targetMods, "dir")
+      cleanups.push(() => {
+        try {
+          unlinkSync(targetMods)
+        } catch {
+          // ignore cleanup errors
+        }
+      })
+    }
+  }
+  return cleanups
+}
+
 export async function replayLedgerCommand(
   deps: ReplayDeps,
   input: { plan: LoadedPlan; ledgerID: string; commandIndex: number },
@@ -407,9 +493,15 @@ export async function replayLedgerCommand(
     ...(deps.verificationCommands ? { verificationCommands: deps.verificationCommands } : {}),
   })
   if (!commandPolicy.ok) fail("E_REPLAY_FAILED", `recorded command is not replayable: ${commandPolicy.reason}`)
-  const replayRoot = await createWorktree(deps, randomId("replay"))
+  const { replayRoot, mode } = await prepareReplayWorkspace(deps, task)
   const cwd = replayCwd(deps.layout, command.cwd, task, replayRoot)
-  const run = await runNoNetwork(command.argv, cwd)
+  const cleanups = mode === "inplace" ? [] : hydrateNodeModules(deps.layout, task, replayRoot, cwd)
+  let run: Awaited<ReturnType<typeof runNoNetwork>>
+  try {
+    run = await runNoNetwork(command.argv, cwd)
+  } finally {
+    for (const cleanup of cleanups) cleanup()
+  }
   const id = randomId("replay")
   const outputPath = join(gatesDir(deps.layout, input.plan.meta.slug), `replay-${id}.output.json`)
   mkdirSync(dirname(outputPath), { recursive: true })
@@ -422,16 +514,30 @@ export async function replayLedgerCommand(
     exitCode: run.exitCode,
     timedOut: run.timedOut,
   })
-  const status = await worktreeStatus(replayRoot)
   let removed = false
   let retained = false
-  if (status.dirty) {
-    snapshotWorktree(deps.layout, `replay-${id}`, replayRoot, status, ".replay")
+  let dirty = false
+  if (mode === "inplace") {
     retained = true
   } else {
-    const cleanup = await removeWorktree(deps, replayRoot)
-    removed = cleanup.removed
-    retained = !cleanup.removed
+    const status = await worktreeStatus(replayRoot)
+    dirty = status.dirty
+    if (status.dirty) {
+      snapshotWorktree(deps.layout, `replay-${id}`, replayRoot, status, ".replay")
+      retained = true
+    } else if (mode === "host") {
+      const cleanup = await removeWorktree(deps, replayRoot)
+      removed = cleanup.removed
+      retained = !cleanup.removed
+    } else {
+      const rmRes = Bun.spawnSync(["git", "-C", deps.layout.project, "worktree", "remove", "--force", replayRoot], {
+        stdout: "ignore",
+        stderr: "ignore",
+      })
+      rmSync(replayRoot, { recursive: true, force: true })
+      removed = rmRes.exitCode === 0
+      retained = !removed
+    }
   }
   const record: ReplayRecord = {
     schemaVersion: 1,
@@ -454,7 +560,7 @@ export async function replayLedgerCommand(
     replayWorktree: replayRoot,
     removed,
     retained,
-    dirty: status.dirty,
+    dirty,
   }
   appendReplayRecord(deps.layout, input.plan.meta.slug, record)
   deps.log.debug("gate.replay", { ledgerID: entry.id, commandIndex: input.commandIndex, ok: record.ok, replayID: id })

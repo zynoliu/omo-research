@@ -360,4 +360,35 @@ describe("gate replay", () => {
     ).rejects.toThrow("E_REPLAY_FAILED")
     expect(existsSync(marker)).toBe(false)
   })
+
+  test("falls back to git worktree add when host worktree.create fails and hydrates gitignored node_modules", async () => {
+    const state = await repoPlan()
+    writeFileSync(join(state.project, ".gitignore"), "node_modules/\n")
+    mkdirSync(join(state.project, "game", "node_modules", ".bin"), { recursive: true })
+    writeFileSync(join(state.project, "game", "package.json"), JSON.stringify({ name: "game", private: true }))
+    writeFileSync(join(state.project, "game", "node_modules", ".bin", "marker"), "ok")
+    await git(state.project, ["add", ".gitignore", "game/package.json"])
+    await git(state.project, ["commit", "-m", "add game and gitignore"])
+
+    const command = { argv: ["test", "-f", "game/node_modules/.bin/marker"], exitCode: 0 }
+    const entry = passLedger(state, command)
+    const log = createLogger()
+    const failingHost = {
+      worktree: {
+        create: async () => {
+          throw new Error("Unable to create worktree diag-replay")
+        },
+        remove: async () => undefined,
+      },
+    } as any
+
+    const record = await replayLedgerCommand(
+      { ctx: failingHost, layout: state.layout, log, store: new TaskStore(state.layout, log) },
+      { plan: state.plan, ledgerID: entry.id, commandIndex: 0 },
+    )
+    expect(record.ok).toBe(true)
+    expect(record.exitCode).toBe(0)
+    expect(record.removed).toBe(true)
+    expect(record.dirty).toBe(false)
+  })
 })

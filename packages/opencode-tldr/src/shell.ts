@@ -90,7 +90,7 @@ const DENY_COMMANDS = new Set([
 
 const INTERPRETER = /^(sh|bash|zsh|fish|dash|ksh|python[0-9.]*|node|nodejs|perl|ruby|php|deno|lua|bun|cmd|powershell|pwsh)$/
 
-const GIT_READ_ONLY = new Set(["status", "log", "diff", "show", "rev-parse", "ls-files", "branch"])
+const GIT_READ_ONLY = new Set(["status", "log", "diff", "show", "rev-parse", "ls-files", "ls-tree", "branch", "check-ignore", "describe"])
 const BRANCH_READ_FLAGS = new Set(["--list", "--show-current", "-a", "-r", "-v", "-vv", "--all", "--remotes", "--verbose"])
 const GIT_DENY_FLAGS = new Set(["--ext-diff", "--textconv", "--paginate", "--output"])
 const FIND_DENY_FLAGS = new Set(["-exec", "-execdir", "-delete", "-ok", "-okdir", "-fprint", "-fprintf", "-fls"])

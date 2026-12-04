@@ -19,6 +19,7 @@ describe("shell guard", () => {
   test("read-only allowlist accepts status, diff and sed -n", () => {
     expect(readOnly("git status --short")).toEqual({ ok: true })
     expect(readOnly("git diff")).toEqual({ ok: true })
+    expect(readOnly("git check-ignore node_modules")).toEqual({ ok: true })
     expect(readOnly("sed -n s/a/b/ README.md")).toEqual({ ok: true })
     expect(readOnly("find . -name *.txt")).toEqual({ ok: true })
   })
