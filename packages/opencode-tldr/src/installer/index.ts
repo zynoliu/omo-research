@@ -161,6 +161,13 @@ export function ensureMcpDependencies(
         timeoutMs: 30_000,
       })
     }
+  } else if (item.id === "codegraph") {
+    if (hasBinary("npx", runner)) {
+      // Pre-warm npx cache so @colbymchenry/codegraph starts immediately on OpenCode handshake
+      runner(["npx", "-y", "@colbymchenry/codegraph", "--version"], {
+        timeoutMs: 30_000,
+      })
+    }
   }
 
   const stillMissing = required.filter((bin) => {

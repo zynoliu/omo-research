@@ -58,6 +58,19 @@ export const MCP_CATALOG: McpCatalogItem[] = [
     requiredBins: ["uvx", "ast-grep"],
     autoInstallHint: "brew install uv ast-grep (or install uv from https://astral.sh/uv)",
   },
+  {
+    id: "codegraph",
+    label: "codegraph",
+    description: "Repository code-graph knowledge & call-path analysis (requires npx)",
+    defaultSelected: true,
+    config: {
+      type: "local",
+      command: ["npx", "-y", "@colbymchenry/codegraph", "serve", "--mcp", "--no-telemetry"],
+      enabled: true,
+    },
+    requiredBins: ["npx"],
+    autoInstallHint: "Install Node.js / npm (https://nodejs.org)",
+  },
 ]
 
 export const SKILL_CATALOG: SkillCatalogItem[] = [

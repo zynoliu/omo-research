@@ -85,7 +85,7 @@ describe("installer version and selection", () => {
     expect(keptAll.map((i) => i.id)).toEqual(MCP_CATALOG.map((i) => i.id))
 
     const unchecked = parseToggleInput(MCP_CATALOG, "3")
-    expect(unchecked.map((i) => i.id)).toEqual(["context7", "grep_app"])
+    expect(unchecked.map((i) => i.id)).toEqual(["context7", "grep_app", "codegraph"])
 
     expect(parseToggleInput(MCP_CATALOG, "none")).toEqual([])
   })
@@ -145,6 +145,7 @@ describe("installer end-to-end with mocked runner", () => {
     const mcp = updated.mcp as Record<string, unknown>
     expect(mcp.context7).toBeDefined()
     expect(mcp.grep_app).toBeDefined()
+    expect(mcp.codegraph).toBeDefined()
     // ast-grep was missing binaries in mocked runner, so skipped without aborting
     expect(mcp["ast-grep"]).toBeUndefined()
     expect(res.warnings.some((w) => w.includes("ast-grep"))).toBe(true)
