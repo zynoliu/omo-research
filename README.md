@@ -52,7 +52,7 @@ opencode --version
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugin": ["/absolute/path/to/tldr/packages/opencode-tldr/src/plugin.ts"],
+  "plugin": ["/absolute/path/to/tldr/packages/opencode-tldr"],
   "experimental": {
     "todo": true
   }

@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { createInterface } from "node:readline/promises"
@@ -13,13 +13,21 @@ export type CommandResult = {
   stderr: string
 }
 
-export type CommandRunner = (cmd: string[], opts?: { cwd?: string }) => CommandResult
+export type CommandRunner = (cmd: string[], opts?: { cwd?: string; timeoutMs?: number }) => CommandResult
 
-export function defaultRunner(cmd: string[], opts?: { cwd?: string }): CommandResult {
+export function defaultRunner(cmd: string[], opts?: { cwd?: string; timeoutMs?: number }): CommandResult {
+  const bunBin = join(homedir(), ".bun", "bin")
+  const envPath = process.env.PATH ?? ""
   const res = spawnSync(cmd[0]!, cmd.slice(1), {
     cwd: opts?.cwd,
     encoding: "utf8",
+    timeout: opts?.timeoutMs ?? 60_000,
     stdio: ["ignore", "pipe", "pipe"],
+    env: {
+      ...process.env,
+      GIT_TERMINAL_PROMPT: "0",
+      PATH: envPath.includes(bunBin) ? envPath : `${bunBin}:${envPath}`,
+    },
   })
   return {
     ok: res.status === 0,
@@ -57,7 +65,7 @@ export function defaultOmoConfigPath(home = homedir()): string {
 }
 
 export function defaultPluginEntry(): string {
-  return resolve(import.meta.dir, "..", "plugin.ts")
+  return resolve(import.meta.dir, "..", "..")
 }
 
 export function checkPrerequisites(runner: CommandRunner = defaultRunner): { ok: true; opencodeVersion: string } | { ok: false; message: string } {
@@ -182,7 +190,12 @@ export function installSkillItem(
 
   if (item.installKind === "terminal-browser") {
     if (!hasBinary("terminal-browser", runner) && hasBinary("curl", runner)) {
-      runner(["bash", "-c", "curl -fsSL https://terminal-browser.sh/install | bash"])
+      const binRes = runner(["bash", "-c", "curl -fsSL --connect-timeout 10 --max-time 45 https://terminal-browser.sh/install | bash"], {
+        timeoutMs: 50_000,
+      })
+      if (!binRes.ok) {
+        console.warn("  ! terminal-browser binary install timed out or failed; installing skill only (manual: curl -fsSL https://terminal-browser.sh/install | bash)")
+      }
     }
   }
 
@@ -201,10 +214,17 @@ export function installSkillItem(
     if (!existsSync(source)) {
       return { ok: false, reason: `subpath ${item.subpath} not found in ${item.repo}` }
     }
-    cpSync(source, targetDir, {
-      recursive: true,
-      filter: (src) => !src.endsWith("/.git") && !src.includes("/.git/"),
-    })
+    const filter = (src: string) => !src.endsWith("/.git") && !src.includes("/.git/")
+    if (!existsSync(join(source, "SKILL.md")) && existsSync(join(source, "skills"))) {
+      for (const entry of readdirSync(join(source, "skills"))) {
+        const sub = join(source, "skills", entry)
+        if (!statSync(sub).isDirectory()) continue
+        const dest = join(skillsDir, entry)
+        if (!existsSync(dest)) cpSync(sub, dest, { recursive: true, dereference: true, filter })
+      }
+    } else {
+      cpSync(source, targetDir, { recursive: true, dereference: true, filter })
+    }
     return { ok: true }
   } finally {
     rmSync(stage, { recursive: true, force: true })

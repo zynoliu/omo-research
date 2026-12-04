@@ -44,7 +44,7 @@ opencode --version   # 期望 v2.4.2
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugin": ["/absolute/path/to/packages/opencode-tldr/src/plugin.ts"],
+  "plugin": ["/absolute/path/to/packages/opencode-tldr"],
   "experimental": {
     "todo": true
   }

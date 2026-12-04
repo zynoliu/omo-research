@@ -108,7 +108,8 @@ export const SKILL_CATALOG: SkillCatalogItem[] = [
     description: "Vertical engineering quality & code craftsmanship skills",
     defaultSelected: true,
     installKind: "git-skill",
-    repo: "https://github.com/ponytail-ai/ponytail.git",
+    repo: "https://github.com/DietrichGebert/ponytail.git",
+    subpath: "skills/ponytail",
   },
   {
     id: "eli5",
@@ -116,7 +117,8 @@ export const SKILL_CATALOG: SkillCatalogItem[] = [
     description: "Explain complex code, architecture, or errors in plain language and analogies",
     defaultSelected: true,
     installKind: "git-skill",
-    repo: "https://github.com/DreambigOu/eli5-skill.git",
+    repo: "https://github.com/DreambigOu/ELI5.git",
+    subpath: "skills/eli5",
   },
   {
     id: "init-deep",
