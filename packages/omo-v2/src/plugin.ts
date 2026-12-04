@@ -10,8 +10,7 @@ import { registerTools } from "./tools"
 import { registerCommands } from "./commands"
 import { TaskStore } from "./task"
 import { runContextHook, CONTROL_TOOLS } from "./context"
-import { guardShell } from "./shell"
-import { guardWriteScopeTool, shellScopeForSession, WRITE_TOOLS } from "./write-guard"
+import { guardWriteScopeTool, WRITE_TOOLS } from "./write-guard"
 import { guardDocsWriteTool } from "./docs"
 import { isControlPath } from "./permissions"
 import { canonicalRoot, realOrResolved, within } from "./util/paths"
@@ -201,49 +200,7 @@ export default Plugin.define({
       if (meta.categoryToolDeny?.includes(event.tool))
         throw new Error(`E_PERMISSION_DENIED: category denies tool ${event.tool}`)
 
-      if (event.tool !== "shell") {
-        log.debug("tool.before", { tool: event.tool, agent: event.agent, sessionID: event.sessionID, mode })
-        return
-      }
-
-      const command = typeof input.command === "string" ? input.command : ""
-      const workdir = typeof input.workdir === "string" ? input.workdir : undefined
-      const scope = shellScopeForSession(
-        { ctx: host, layout, config: loaded.config, log },
-        session as any,
-        meta,
-        { directory, agent: event.agent, mode },
-      )
-      if (scope.profile === "write") {
-        log.debug("shell.decision", {
-          sessionID: event.sessionID,
-          agent: event.agent,
-          mode,
-          profile: scope.profile,
-          command,
-          workdir,
-          decision: { ok: true, delegated: "opencode" },
-        })
-        return
-      }
-      const decision = guardShell({
-        command,
-        root: scope.root,
-        worktree: scope.worktree,
-        ...(workdir ? { workdir } : {}),
-        profile: scope.profile,
-        verificationCommands: loaded.config.limits.verificationCommands,
-      })
-      log.debug("shell.decision", {
-        sessionID: event.sessionID,
-        agent: event.agent,
-        mode,
-        profile: scope.profile,
-        command,
-        workdir,
-        decision,
-      })
-      if (!decision.ok) throw new Error(`${decision.code}: ${decision.reason}`)
+      log.debug("tool.before", { tool: event.tool, agent: event.agent, sessionID: event.sessionID, mode })
     })
 
     await ctx.tool.hook("execute.after", async (event: any) => {

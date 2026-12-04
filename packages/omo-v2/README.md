@@ -92,7 +92,7 @@ curl -u opencode:<password> -X POST http://127.0.0.1:<port>/api/session/<sid>/co
 ## 安全边界
 
 - `.omo/tasks`、`.omo/approvals`、`.omo/boulder`、`.omo/ledger`、`.omo/state`、`.omo/locks` 对模型 `write/edit/patch` deny；`tool.execute.before` 再做 realpath 守卫。
-- shell 权限对齐宿主：`main`、`execute` 与写作用域的常规命令完全交由 OpenCode 原生权限系统控制，插件不再重复维护命令白名单；仅 `plan`、`review`、只读子代理、`docs` 与 `gate_replay` 自动重放保留只读/安全校验。
+- shell 权限对齐宿主：所有通过 `shell` 工具发起的命令均交由 OpenCode 原生权限系统控制，插件不再在 `tool.execute.before` 中维护第二套命令拦截；仅插件内部直接 `Bun.spawn` 的自动化重放与记录（`gate_replay`、`command_record`）保留安全校验。
 - 内置 `subagent` 从工具面移除并在 `execute.before` 硬拒；`task` 自己 `permission.assert("subagent")`。
 - 子会话权限显式传入，不依赖宿主继承；executor 不能继续 spawn。
 - 项目级 `.omo/omo-v2.jsonc` 只能加 deny/ask，不能放宽安全字段。
