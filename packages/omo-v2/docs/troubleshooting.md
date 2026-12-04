@@ -15,7 +15,7 @@
 
 | 错误 | 场景 | 处理 |
 |---|---|---|
-| `E_CONFIG` | verificationCommands 为空、路径逃逸、requireApproval=false | 修 `omo-v2.jsonc` |
+| `E_CONFIG` | verificationCommands 为空、路径逃逸、requireApproval=false | 修 `tldr.jsonc` |
 | `E_CONFIG_INVALID` | 未知 permission action、非法 model ref、JSONC 解析失败 | 修配置 |
 | `E_CONFIG_PROJECT_WIDEN` | 项目级配置试图加 allow、加 MCP、关闭批准、加验证命令 | 只保留 deny/ask 或删除项 |
 | `E_PLAN_MISSING` | 没有计划文件、frontmatter 不合法、id/slug 不是安全 token | 写合法计划文件 |

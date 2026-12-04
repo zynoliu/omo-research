@@ -5,8 +5,8 @@
 从低到高：
 
 1. 内置 defaults（`src/config/defaults.ts`）
-2. 全局 `~/.omo/omo-v2.jsonc`（可用 `OMO_V2_CONFIG_GLOBAL` 覆盖路径）
-3. 项目 `.omo/omo-v2.jsonc`（可用 `OMO_V2_CONFIG_PROJECT` 覆盖路径）
+2. 全局 `~/.omo/tldr.jsonc`（可用 `TLDR_CONFIG_GLOBAL` / `OMO_V2_CONFIG_GLOBAL` 覆盖路径，兼容旧版 `omo-v2.jsonc`）
+3. 项目 `.omo/tldr.jsonc`（可用 `TLDR_CONFIG_PROJECT` / `OMO_V2_CONFIG_PROJECT` 覆盖路径，兼容旧版 `omo-v2.jsonc`）
 4. 插件 options（OpenCode 配置里的 `{ package, options }` 形式）
 5. 环境变量
 
@@ -16,8 +16,8 @@
 
 | 变量 | 作用 |
 |---|---|
-| `OMO_V2_CONFIG_GLOBAL` | 全局配置路径 |
-| `OMO_V2_CONFIG_PROJECT` | 项目配置路径 |
+| `TLDR_CONFIG_GLOBAL` / `OMO_V2_CONFIG_GLOBAL` | 全局配置路径 |
+| `TLDR_CONFIG_PROJECT` / `OMO_V2_CONFIG_PROJECT` | 项目配置路径 |
 | `OMO_V2_PROFILE` | profile 名 |
 | `OMO_V2_MAIN_MODEL` | `provider/model[#variant]` |
 | `OMO_V2_PLAN_DIR` | 计划目录（必须在项目内） |
@@ -112,7 +112,7 @@
 
 ## 项目级收窄
 
-项目 `.omo/omo-v2.jsonc` 只能收窄安全字段，违反返回 `E_CONFIG_PROJECT_WIDEN`：
+项目 `.omo/tldr.jsonc` 只能收窄安全字段，违反返回 `E_CONFIG_PROJECT_WIDEN`：
 
 - `agents.*.permissions`：只能追加 `deny`/`ask`，不能新增 `allow`；追加的规则会与全局/默认权限合并，base 的 `* allow` 保留。
 - `mcp.allowlist`：只能删除，不能新增。

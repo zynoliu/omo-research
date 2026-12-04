@@ -1,16 +1,18 @@
-# omo-research
+# opencode-tldr (TLDR — Too Lazy; Done Right)
 
-基于 **OpenCode v2.4.2** 公开插件 API 实现的 **OmO V2** 插件及其架构调研归档仓库（不 fork 宿主）。
+基于 **OpenCode v2.x**（已在 `v2.4.2` 完整验证）公开插件 API 实现的 **TLDR (`opencode-tldr`)** 工程编排插件及其架构调研归档仓库（不 fork 宿主），主调度 Agent 为 **Root**。
 
 ## 仓库结构
 
 ```text
 .
 ├── README.md                   # 仓库总览（本文件）
+├── install.sh                  # 一键安装脚本（curl | bash，支持交互勾选 MCP/Skill）
 ├── packages/
-│   └── omo-v2/                 # OmO V2 插件核心包（源码、单元测试、文档、调试脚本）
-│       ├── README.md           # omo-v2 插件详细说明与配置指南
-│       ├── src/                # 插件实现（modes, plan, execute, gates, task, team, tui 等）
+│   └── omo-v2/                 # opencode-tldr 插件核心包（源码、CLI、单元测试、文档、脚本）
+│       ├── README.md           # opencode-tldr 插件详细说明与配置指南
+│       ├── bin/opencode-tldr.ts# CLI 安装/卸载入口
+│       ├── src/                # 插件实现（modes, plan, execute, gates, task, team, tui, installer 等）
 │       ├── test/               # 单元测试与无虚假成功审计测试
 │       ├── docs/               # 命令、配置、排障、阶段文档
 │       └── script/             # 本地联调与测试脚本
@@ -23,25 +25,41 @@
 
 ## 快速开始
 
-1. 确认宿主版本为 `opencode v2.4.2`：
+### 方式 A：一键安装（推荐）
+
+默认全选推荐 MCP（`context7`、`grep_app`、`ast-grep`、`lsp`、`codegraph`）与配套 Skill（`visual-explainer`、`effective-html`、`ponytail`、`eli5`、`init-deep`、`mermaid-diagram`、`excalidraw-diagram`、`playwright-cli`、`terminal-browser`），支持按编号取消；修改 `opencode.jsonc` 前自动生成 `.bak` 备份：
+
+```bash
+# 交互式安装
+curl -fsSL https://raw.githubusercontent.com/zynoliu/omo-research/main/install.sh | bash
+
+# 非交互全默认安装 / 本地试跑 / 卸载
+curl -fsSL https://raw.githubusercontent.com/zynoliu/omo-research/main/install.sh | bash -s -- --yes
+bunx opencode-tldr install --dry-run
+bunx opencode-tldr uninstall
+```
+
+### 方式 B：手动引入本地插件
+
+1. 确认宿主版本为 `opencode v2.x`：
 
 ```bash
 opencode --version
 ```
 
-2. 在 `opencode.jsonc` 中引入本地插件包（如需 UI 任务列表同步，建议同时开启 `experimental.todo`）：
+2. 在 `opencode.jsonc` 中引入本地插件入口（如需 UI 任务列表同步，建议同时开启 `experimental.todo`）：
 
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugin": ["/absolute/path/to/omo-research/packages/omo-v2/src/index.ts"],
+  "plugin": ["/absolute/path/to/omo-research/packages/omo-v2/src/plugin.ts"],
   "experimental": {
     "todo": true
   }
 }
 ```
 
-3. （可选）配置 `~/.omo/omo-v2.jsonc` 或项目内 `.omo/omo-v2.jsonc` 指定模型（支持仅配置 `agents.main.model` 的单模型模式，不再强制配置 `verificationCommands`）：
+3. （可选）配置 `~/.omo/tldr.jsonc` 或项目内 `.omo/tldr.jsonc` 指定模型（支持仅配置 `agents.main.model` 的单模型模式，兼容旧版 `omo-v2.jsonc`）：
 
 ```jsonc
 {
@@ -63,12 +81,12 @@ opencode --version
 
 ## 插件 Skill 与斜杠命令速查
 
-> **关于 Skill**：`omo-v2` 本身**不注册也不内置任何 `SKILL.md` / 插件 Skill**（规划、执行与评审协议已内嵌于插件模式提示词中）。在 OpenCode 中看到的其他 Skill 均来自用户或项目自身配置，并非 `omo-v2` 注入。
+> **关于 Skill**：`opencode-tldr` 本身**不硬编码或运行时注入任何 `SKILL.md`**（核心工作流已内嵌于模式指令与 `Root` / 子代理提示词中）；配套 Skill 由 `install.sh` 按需安装到全局 Skill 目录。
 
 ### 第三方 Skill 搭配建议
 
-- **推荐搭配（垂直/代码规范类，不抢流程控制权）**：例如极简反过度设计（如 `ponytail`）、前端审美/去 AI 味（如 `design-taste-frontend`、`unslop`）或特定语言/框架规范类 Skill。建议以**纯 `SKILL.md` / 规则**形式按需加载，**避免再以第二个 OpenCode 插件的形式叠加**，以免与 `omo-v2` 的命令和上下文冲突。
-- **不建议叠加（通用工作流/多代理编排类）**：避免同时启用同样接管 plan/execute/todo/subagent 循环的框架型 Skill，防止与 `omo-v2` 内置状态机和门禁规则互相覆盖。
+- **推荐搭配（垂直/代码规范类，不抢流程控制权）**：例如 `visual-explainer`、`effective-html`、`ponytail`、`eli5`、`init-deep`、`mermaid-diagram`、`excalidraw-diagram`、`playwright-cli`、`terminal-browser` 等，以**纯 `SKILL.md` / 规则**形式加载，**避免再以第二个 OpenCode 插件的形式叠加**。
+- **不建议叠加（通用工作流/多代理编排类）**：避免同时启用同样接管 plan/execute/todo/subagent 循环的框架型 Skill，防止与 `opencode-tldr` 内置状态机和门禁规则互相覆盖。
 
 | 分类 | 命令 | 说明 |
 | --- | --- | --- |
@@ -88,23 +106,14 @@ opencode --version
 
 ## 推荐接入的 MCP
 
-`omo-v2` 遵循 OpenCode v2 插件规范，不直接注入外部 MCP Server；建议在 `opencode.jsonc` 按需接入以下与插件能力互补（不重复）的 MCP：
+`opencode-tldr` 遵循 OpenCode v2 插件规范，插件运行时不篡改宿主配置；使用 `install.sh` 时默认勾选写入以下互补 MCP（可按需取消）：
 
-```jsonc
-{
-  "mcp": {
-    "context7": { "type": "remote", "url": "https://mcp.context7.com/mcp" },
-    "grep_app": { "type": "remote", "url": "https://mcp.grep.app" }
-  }
-}
-```
-
-- **强推必装**：`context7`（最新三方库官方 API 文档）、`grep_app`（GitHub 开源仓库检索）。
-- **中大型仓库推荐**：对应语言的 **LSP MCP**（精准定义/引用/类型诊断）、**`ast-grep` MCP**（语法树结构搜索与重构）、**CodeGraph MCP**（跨模块调用链与影响面分析）。
-- **无需重复装**：基础文件/Git/终端类 MCP（OpenCode 原生工具已覆盖）及额外浏览器 MCP（直接用 OpenCode 宿主自带能力 + `qa_browser`）。
+- **远程免部署**：`context7`（`https://mcp.context7.com/mcp`）、`grep_app`（`https://mcp.grep.app`）
+- **中大型仓库推荐**：`ast-grep` MCP、对应语言的 **LSP MCP**、**CodeGraph MCP**
+- **无需重复装**：基础文件/Git/终端类 MCP（OpenCode 原生工具已覆盖）及额外浏览器 MCP（日常使用宿主自带 `browser`，E2E 测试用 `playwright-cli` Skill 或项目内 Playwright）。
 
 ## 运行测试
 
 ```bash
-bun test packages/omo-v2/test
+cd packages/omo-v2 && bun test
 ```
