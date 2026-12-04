@@ -150,7 +150,7 @@ export function createPlanFromInterview(
     risks: lines(answers.risks),
     items: [
       {
-        id: "item_1",
+        id: "T1",
         title: `Implement: ${title}`.slice(0, 120),
         description: state ? `${approach}\n\nCurrent state: ${state}` : approach,
         acceptance,

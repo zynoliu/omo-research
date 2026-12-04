@@ -186,9 +186,10 @@ export function registerCommands(editor: { add: (definition: unknown) => void },
     )
     const first = nextPlanItem(plan, progress)
     if (first) {
+      await notify(deps, input.sessionID, continuationText(plan.meta, first.id, 0, { forceWorktree: worktreeMode }))
       await deps.ctx.session.prompt({
         sessionID: input.sessionID,
-        text: continuationText(plan.meta, first.id, 0, { forceWorktree: worktreeMode }),
+        text: `Execute plan ${plan.meta.slug} (start at ${first.id}: ${first.title}${worktreeMode ? ", --worktree" : ""}).`,
         delivery: "steer",
       })
     } else {

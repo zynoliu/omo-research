@@ -123,7 +123,9 @@ describe("plan -> execute command flow", () => {
     expect(assertExecuteApproved(state.layout, plan).planHash).toBe(plan.hash)
     expect((state.session().metadata as { omo?: { mode?: string; planID?: string } }).tldr?.mode).toBe("execute")
     expect((state.session().metadata as { omo?: { planID?: string } }).tldr?.planID).toBe("plan_sample")
-    expect(state.prompts[0]).toContain("Boulder continuation 0 for plan plan_sample")
+    expect(state.synthetics[0]).toContain("Boulder continuation 0 for plan plan_sample")
+    expect(state.prompts[0]).toContain("Execute plan sample")
+    expect(state.prompts[0]).not.toContain("Acceptance:")
   })
 
   test("/plan with a new request does not pin an old plan in .tldr/plans, so /execute picks the newly written plan", async () => {
@@ -151,7 +153,9 @@ describe("plan -> execute command flow", () => {
       delivery: "steer",
     })
     expect((state.session().metadata as { omo?: { planID?: string } }).tldr?.planID).toBe("plan_snake_new")
-    expect(state.prompts[1]).toContain("Boulder continuation 0 for plan plan_snake_new")
+    expect(state.synthetics[0]).toContain("Boulder continuation 0 for plan plan_snake_new")
+    expect(state.prompts[1]).toContain("Execute plan snake-new")
+    expect(state.prompts[1]).not.toContain("Acceptance:")
   })
 
   test("/execute <slug> selects by slug, rejects ambiguous bare /execute, and guards main workspace concurrency unless --worktree is used", async () => {
@@ -201,7 +205,9 @@ describe("plan -> execute command flow", () => {
       prompt: { text: "--worktree beta" },
       delivery: "steer",
     })
-    expect(state.prompts[state.prompts.length - 1]).toContain("worktree: true")
+    expect(state.synthetics[state.synthetics.length - 1]).toContain("worktree: true")
+    expect(state.prompts[state.prompts.length - 1]).toContain("--worktree")
+    expect(state.prompts[state.prompts.length - 1]).not.toContain("Acceptance:")
   })
 
   test("/cancel clears plan/quick session bindings and instructs the model not to implement", async () => {
