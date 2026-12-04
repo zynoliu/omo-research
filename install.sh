@@ -45,7 +45,7 @@ fi
 
 CLI_BIN="$TARGET_DIR/packages/opencode-tldr/bin/opencode-tldr.ts"
 
-if [[ -t 1 && -r /dev/tty && ! " $* " =~ " --yes " && ! " $* " =~ " -y " ]]; then
+if [[ ! -t 0 && -t 1 && -r /dev/tty && ! " $* " =~ " --yes " && ! " $* " =~ " -y " ]]; then
   exec bun "$CLI_BIN" "$@" </dev/tty
 else
   exec bun "$CLI_BIN" "$@"

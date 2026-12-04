@@ -1,8 +1,7 @@
 import { spawnSync } from "node:child_process"
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
-import { createInterface } from "node:readline/promises"
 import { applyOpenCodeConfigPatch } from "./jsonc"
 import { MCP_CATALOG, SKILL_CATALOG, type McpCatalogItem, type SkillCatalogItem } from "./catalog"
 
@@ -101,6 +100,26 @@ export function parseToggleInput<T extends { id: string }>(items: T[], rawInput:
   return items.filter((_, idx) => !excluded.has(idx))
 }
 
+function readLineSync(questionText: string): string {
+  process.stdout.write(questionText)
+  const chunks: number[] = []
+  const buf = Buffer.alloc(1)
+  while (true) {
+    let bytes = 0
+    try {
+      bytes = readSync(0, buf, 0, 1, null)
+    } catch {
+      break
+    }
+    if (bytes === 0) break
+    const byte = buf[0]!
+    if (byte === 0x0a) break // '\n'
+    if (byte === 0x0d) continue // '\r'
+    chunks.push(byte)
+  }
+  return Buffer.from(chunks).toString("utf8")
+}
+
 async function promptSelection<T extends { id: string; description: string }>(
   title: string,
   items: T[],
@@ -111,13 +130,8 @@ async function promptSelection<T extends { id: string; description: string }>(
   items.forEach((item, idx) => {
     console.log(`  [${idx + 1}] [x] ${item.id} - ${item.description}`)
   })
-  const rl = createInterface({ input: process.stdin, output: process.stdout })
-  try {
-    const answer = await rl.question("Press Enter to keep all, or enter numbers to UNCHECK (e.g. 3,4 or 'none'): ")
-    return parseToggleInput(items, answer)
-  } finally {
-    rl.close()
-  }
+  const answer = readLineSync("Press Enter to keep all, or enter numbers to UNCHECK (e.g. 3,4 or 'none'): ")
+  return parseToggleInput(items, answer)
 }
 
 export function ensureMcpDependencies(
