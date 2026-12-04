@@ -9,7 +9,7 @@
 ├── README.md                   # 仓库总览（本文件）
 ├── install.sh                  # 一键安装脚本（curl | bash，支持交互勾选 MCP/Skill）
 ├── packages/
-│   └── omo-v2/                 # opencode-tldr 插件核心包（源码、CLI、单元测试、文档、脚本）
+│   └── opencode-tldr/          # opencode-tldr 插件核心包（源码、CLI、单元测试、文档、脚本）
 │       ├── README.md           # opencode-tldr 插件详细说明与配置指南
 │       ├── bin/opencode-tldr.ts# CLI 安装/卸载入口
 │       ├── src/                # 插件实现（modes, plan, execute, gates, task, team, tui, installer 等）
@@ -52,7 +52,7 @@ opencode --version
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugin": ["/absolute/path/to/tldr/packages/omo-v2/src/plugin.ts"],
+  "plugin": ["/absolute/path/to/tldr/packages/opencode-tldr/src/plugin.ts"],
   "experimental": {
     "todo": true
   }
@@ -77,7 +77,7 @@ opencode --version
    - 规划完成后在 `.omo/plans/<slug>.md` 落盘，并提供 **A（`/execute` 直接执行）**、**B（轻量正交评审）**、**C（多轮对抗 `hyperplan` 评审，上限 5 轮）** 三条路径；
    - 输入 `/execute` 自动批准当前计划并委派执行、记录命令/门禁证据、推进 boulder 直至完成。
 
-更多细节与安全/门禁设计请参阅 [packages/omo-v2/README.md](packages/omo-v2/README.md)。
+更多细节与安全/门禁设计请参阅 [packages/opencode-tldr/README.md](packages/opencode-tldr/README.md)。
 
 ## 插件 Skill 与斜杠命令速查
 
@@ -115,5 +115,5 @@ opencode --version
 ## 运行测试
 
 ```bash
-cd packages/omo-v2 && bun test
+cd packages/opencode-tldr && bun test
 ```

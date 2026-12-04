@@ -72,7 +72,7 @@ Phase 1 的 shell 是 argv 级守卫，不是 shell 解释器：
 
 ## 插件反复 setup/dispose
 
-开发期修改 `packages/omo-v2/src/*.ts` 时，宿主可能热重载插件并生成新 bootEpoch，刚创建的 boulder 会被标 `resumeRequired`。这不是生产崩溃：改完源码后重新 `/execute` 即可。生产使用固定版本的包不会在运行中改源码。
+开发期修改 `packages/opencode-tldr/src/*.ts` 时，宿主可能热重载插件并生成新 bootEpoch，刚创建的 boulder 会被标 `resumeRequired`。这不是生产崩溃：改完源码后重新 `/execute` 即可。生产使用固定版本的包不会在运行中改源码。
 
 ## 仍然无法定位
 

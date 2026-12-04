@@ -27,7 +27,7 @@ fi
 
 # Check if running from an existing checkout of the repo
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || pwd)"
-if [[ -f "$SCRIPT_DIR/packages/omo-v2/bin/opencode-tldr.ts" ]]; then
+if [[ -f "$SCRIPT_DIR/packages/opencode-tldr/bin/opencode-tldr.ts" ]]; then
   TARGET_DIR="$SCRIPT_DIR"
 else
   mkdir -p "$(dirname "$INSTALL_DIR")"
@@ -43,7 +43,7 @@ else
   TARGET_DIR="$INSTALL_DIR"
 fi
 
-CLI_BIN="$TARGET_DIR/packages/omo-v2/bin/opencode-tldr.ts"
+CLI_BIN="$TARGET_DIR/packages/opencode-tldr/bin/opencode-tldr.ts"
 
 if [[ -t 1 && -r /dev/tty && ! " $* " =~ " --yes " && ! " $* " =~ " -y " ]]; then
   exec bun "$CLI_BIN" "$@" </dev/tty

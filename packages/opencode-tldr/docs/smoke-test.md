@@ -9,7 +9,7 @@
 ```bash
 RUN=$(mktemp -d /tmp/omo-v2-smoke-XXXXXX)
 mkdir -p "$RUN/config" "$RUN/project"
-PLUGIN=/absolute/path/to/packages/omo-v2
+PLUGIN=/absolute/path/to/packages/opencode-tldr
 
 cat > "$RUN/config/opencode.jsonc" <<EOF
 { "plugins": ["$PLUGIN"] }

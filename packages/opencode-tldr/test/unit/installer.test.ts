@@ -28,7 +28,7 @@ describe("installer jsonc", () => {
     }`
 
     const updated = applyOpenCodeConfigPatch(raw, {
-      addPlugin: "/abs/packages/omo-v2/src/plugin.ts",
+      addPlugin: "/abs/packages/opencode-tldr/src/plugin.ts",
       enableTodo: true,
       mcpSet: {
         context7: { type: "remote", url: "https://mcp.context7.com/mcp", enabled: true },
@@ -36,20 +36,20 @@ describe("installer jsonc", () => {
     })
 
     const parsed = parseJsonc(updated)
-    expect(parsed.plugin).toEqual(["other-plugin", "/abs/packages/omo-v2/src/plugin.ts"])
+    expect(parsed.plugin).toEqual(["other-plugin", "/abs/packages/opencode-tldr/src/plugin.ts"])
     expect(parsed.experimental).toEqual({ customFlag: true, todo: true })
     expect((parsed.mcp as Record<string, unknown>)["custom-mcp"]).toBeDefined()
     expect((parsed.mcp as Record<string, unknown>).context7).toBeDefined()
 
     // Idempotent on second run
     const twice = applyOpenCodeConfigPatch(updated, {
-      addPlugin: "/abs/packages/omo-v2/src/plugin.ts",
+      addPlugin: "/abs/packages/opencode-tldr/src/plugin.ts",
       enableTodo: true,
       mcpSet: {
         context7: { type: "remote", url: "https://mcp.context7.com/mcp", enabled: true },
       },
     })
-    expect(parseJsonc(twice).plugin).toEqual(["other-plugin", "/abs/packages/omo-v2/src/plugin.ts"])
+    expect(parseJsonc(twice).plugin).toEqual(["other-plugin", "/abs/packages/opencode-tldr/src/plugin.ts"])
   })
 })
 

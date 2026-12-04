@@ -44,7 +44,7 @@ opencode --version   # 期望 v2.4.2
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugin": ["/absolute/path/to/packages/omo-v2/src/plugin.ts"],
+  "plugin": ["/absolute/path/to/packages/opencode-tldr/src/plugin.ts"],
   "experimental": {
     "todo": true
   }
@@ -233,7 +233,7 @@ team 的嵌套与 depth 2、跨设备同步、TUI 写操作、todo-runner、完�
 ## 测试
 
 ```bash
-cd packages/omo-v2
+cd packages/opencode-tldr
 bun test
 bun test/no-false-success.ts <project> <plan-slug>
 ```

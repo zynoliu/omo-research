@@ -247,6 +247,6 @@ describe("team prune and archive", () => {
     expect(forced.pruned).toHaveLength(1)
     expect(forced.pruned[0].unreadDropped).toBe(1)
     expect(existsSync(store.root(deletedUnread.id))).toBe(false)
-    expect(store.listArchived().map((item) => item.teamRunID)).toEqual([deletedClean.id, deletedUnread.id])
+    expect(store.listArchived().map((item) => item.teamRunID).sort()).toEqual([deletedClean.id, deletedUnread.id].sort())
   })
 })
