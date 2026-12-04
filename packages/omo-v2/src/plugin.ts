@@ -214,6 +214,18 @@ export default Plugin.define({
         meta,
         { directory, agent: event.agent, mode },
       )
+      if (scope.profile === "write") {
+        log.debug("shell.decision", {
+          sessionID: event.sessionID,
+          agent: event.agent,
+          mode,
+          profile: scope.profile,
+          command,
+          workdir,
+          decision: { ok: true, delegated: "opencode" },
+        })
+        return
+      }
       const decision = guardShell({
         command,
         root: scope.root,
