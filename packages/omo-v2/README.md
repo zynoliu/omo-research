@@ -195,6 +195,16 @@ team 的嵌套与 depth 2、跨设备同步、TUI 写操作、todo-runner、完�
 - [故障排查](docs/troubleshooting.md)
 - [Smoke test](docs/smoke-test.md)
 
+## Skill 与命令清单
+
+- **Skill**：`omo-v2` **不自带、也不向宿主注入任何 Skill**（核心工作流已在插件模式指令与代理提示词中内嵌）。OpenCode 里出现的其他 Skill 均来自你本地的用户/项目配置。
+- **核心命令**（10 个）：`/plan`、`/execute`（支持 `<slug|id|path>` 与 `--worktree`）、`/cancel`、`/stop-continuation`、`/review`、`/quick`、`/approve`、`/status`、`/tasks`、`/task`。
+- **TUI 命令**（6 个）：`/omo`、`/omo-plan`、`/omo-ledger`、`/omo-artifacts`、`/omo-team`、`/plan-form`。
+- **可选模块命令**：
+  - Memory：`/memory-status`、`/memory-search`、`/memory-forget`、`/reflect`、`/dream`、`/memory-facts`
+  - DAG：`/dag-status`、`/dag-list`、`/dag-pause`、`/dag-resume`、`/dag-cancel`
+  - Team（仅 `team.enabled: true` 时注册）：`/team`、`/team-status`、`/team-list`、`/team-close`、`/team-cancel`、`/team-prune`
+
 ## 测试
 
 ```bash

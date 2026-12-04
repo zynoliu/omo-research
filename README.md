@@ -61,6 +61,26 @@ opencode --version
 
 更多细节与安全/门禁设计请参阅 [packages/omo-v2/README.md](packages/omo-v2/README.md)。
 
+## 插件 Skill 与斜杠命令速查
+
+> **关于 Skill**：`omo-v2` 本身**不注册也不内置任何 `SKILL.md` / 插件 Skill**（规划、执行与评审协议已内嵌于插件模式提示词中）。在 OpenCode 中看到的其他 Skill 均来自用户或项目自身配置，并非 `omo-v2` 注入。
+
+| 分类 | 命令 | 说明 |
+| --- | --- | --- |
+| **核心工作流** | `/plan [需求]` | 进入只读规划模式：探索 -> 按需访谈 -> `.omo/drafts/` 草稿确认 -> 落盘 `.omo/plans/`（含 `Wave` + `F1–F4`） |
+| | `/execute [slug\|id\|path] [--worktree]` | 自动批准并执行计划（多未完成计划时防误触，并发修改主工作区时可加 `--worktree` 隔离） |
+| | `/cancel` | 退出当前模式、暂停 boulder 并释放租约 |
+| | `/stop-continuation` | 暂停 boulder 自动续跑（仍留在 `execute` 模式） |
+| | `/review [目标]` | 进入只读 `review` 模式并派发 `code-reviewer` 检查 |
+| | `/quick --files <路径> <需求>` | 声明限定文件范围的轻量快速修改 |
+| | `/approve` | 可选的手动预批准命令（`/execute` 会自动批准） |
+| | `/status` / `/tasks` / `/task <id>` | 查看模式、计划/boulder 状态及子任务记录 |
+| **TUI 视图** | `/omo`、`/omo-plan`、`/omo-ledger`、`/omo-artifacts`、`/omo-team` | 打开只读四标签状态弹窗（`1-4`/`Tab` 切换，`r` 刷新，`esc` 关闭） |
+| | `/plan-form` | 打开七问交互式规划表单弹窗 |
+| **可选扩展** | `/memory-*`、`/reflect`、`/dream` | 记忆模块命令（`memory.enabled: false` 默认关闭） |
+| | `/dag-*` | DAG 调度命令（`dag.enabled: false` 默认关闭） |
+| | `/team`、`/team-*` | 团队协同命令（仅 `team.enabled: true` 时注册） |
+
 ## 运行测试
 
 ```bash
