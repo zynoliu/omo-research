@@ -87,7 +87,7 @@ export function tuiCommands(handlers: { interview: () => void; open: (kind: TuiV
     {
       id: "omo.plan.interview",
       title: "OmO plan interview",
-      description: "(omo-v2) Open the seven-question plan form and write a draft plan.",
+      description: "(tldr) Open the seven-question plan form and write a draft plan.",
       group: "OmO",
       palette: true,
       slash: { name: "plan-form" },
@@ -97,7 +97,7 @@ export function tuiCommands(handlers: { interview: () => void; open: (kind: TuiV
     {
       id: "omo.view.plan",
       title: "OmO plan view",
-      description: "(omo-v2) Read-only plan, progress, items and gates.",
+      description: "(tldr) Read-only plan, progress, items and gates.",
       group: "OmO",
       palette: true,
       slash: { name: "omo-plan" },
@@ -107,7 +107,7 @@ export function tuiCommands(handlers: { interview: () => void; open: (kind: TuiV
     {
       id: "omo.view.ledger",
       title: "OmO ledger view",
-      description: "(omo-v2) Read-only ledger attempts, commands and artifacts.",
+      description: "(tldr) Read-only ledger attempts, commands and artifacts.",
       group: "OmO",
       palette: true,
       slash: { name: "omo-ledger" },
@@ -117,7 +117,7 @@ export function tuiCommands(handlers: { interview: () => void; open: (kind: TuiV
     {
       id: "omo.view.artifacts",
       title: "OmO artifacts view",
-      description: "(omo-v2) Read-only artifact list with hash and existence.",
+      description: "(tldr) Read-only artifact list with hash and existence.",
       group: "OmO",
       palette: true,
       slash: { name: "omo-artifacts" },
@@ -127,7 +127,7 @@ export function tuiCommands(handlers: { interview: () => void; open: (kind: TuiV
     {
       id: "omo.view.team",
       title: "OmO team view",
-      description: "(omo-v2) Read-only team runs, members, mailbox and task board.",
+      description: "(tldr) Read-only team runs, members, mailbox and task board.",
       group: "OmO",
       palette: true,
       slash: { name: "omo-team" },
@@ -137,7 +137,7 @@ export function tuiCommands(handlers: { interview: () => void; open: (kind: TuiV
     {
       id: "omo.view.open",
       title: "OmO",
-      description: "(omo-v2) Open the OmO plan view.",
+      description: "(tldr) Open the OmO plan view.",
       group: "OmO",
       palette: true,
       slash: { name: "omo" },

@@ -1,10 +1,10 @@
-# omo-v2
+# opencode-tldr (TLDR — Too Lazy; Done Right)
 
-面向 OpenCode V2（当前支持 **OpenCode 2.4.2**，`opencode v2.4.2`）的 OmO V2 插件：在不 fork 宿主的前提下，把 Intent Gate、`ulw-plan` 按需访谈与 A/B/C 评审闭环、`ulw-execute` 严格证据与五道门、任务状态机、WriteScope 与恢复语义完整落到 OpenCode V2 公开插件 API 上。
+面向 OpenCode V2（支持 OpenCode `v2.x`，已在 `v2.4.2` 完整验证）的工程编排插件，主调度 Agent 为 **Root**：在不 fork 宿主的前提下，把 Intent Gate、`ulw-plan` 按需访谈与 A/B/C 评审闭环、`ulw-execute` 严格证据与五道门、任务状态机、WriteScope 与恢复语义完整落到 OpenCode V2 公开插件 API 上。
 
 ## 能力
 
-- 单入口 `main`：隐藏宿主内置 `build` 和 `plan`，可见 primary 只有 `main`，内置 Intent Gate 与用户语言自动对齐。
+- 单入口 **Root**（内部配置键 `agents.main`）：隐藏宿主内置 `build` 和 `plan`，可见 primary 只有 `Root`，内置 Intent Gate 与用户语言自动对齐，命令提示前缀统一为 `(tldr)`。
 - 模式：`main`、`plan`、`execute`、`review`、`quick`，写入 session metadata，命令层切换权限。
 - 计划与评审：`/plan <request>` 先探索仓库，遇欠指定需求先澄清访谈，写入持久化草稿 `.omo/drafts/<slug>.md`（含理想状态、现状差距与 `awaiting-approval`）经用户确认后再落盘 `.omo/plans/<slug>.md`（含并行 `Wave` 与 `F1–F4` 终验波次）；支持 Option A（直接 `/execute`）、Option B（轻量正交并行评审）、Option C（多轮对抗 `hyperplan` 评审，Bounded Convergence 上限 5 轮）。`/execute` 自动审批最新计划，无需先手动 `/approve`。
 - 任务：`task` 工具通过公开 `session.create({parentID})` + `session.prompt({resume:true})` 创建子会话；TaskRecord 状态机与 TaskEvent 可重放。child 结束后停在 `waiting`，main 必须用 `task_complete` 绑定同 task 的 PASS ledger 才进入 `succeeded`，或用 `task_fail` 记 `failed`。
@@ -17,7 +17,21 @@
 - Team：`team.enabled=false` 默认关闭。开启后 main 用 `/team` + `team_create` 创建最多 4 个成员，成员都是普通 TaskRecord child；写成员强制 host worktree 和 `kind: "team"` WriteScope，读成员可以直接运行。邮箱用文件 inbox + `.delivering-` + processed，按 messageID 去重，投递复用 `sendTask`。成员终态只从 TaskRecord 派生，团队任务板不是证据；`/team-prune` 归档并清理已关闭团队目录。
 - TUI 视图：`/omo-plan`、`/omo-ledger`、`/omo-artifacts`、`/omo-team` 以 `ui.dialog.show` 打开只读四标签视图，支持 `1-4`/`Tab` 切换、`r` 刷新、`n`/`p` 分页，数据来自插件 RPC，`esc` 关闭。
 
-## 安装（本地）
+## 一键安装（推荐）
+
+支持 OpenCode `v2.x`（已在 `v2.4.2` 完整验证）。安装脚本会自动检测/补齐 `bun`、交互式勾选配套 MCP（`context7`、`grep_app`、`ast-grep`、`lsp`、`codegraph`）与 Skill（`visual-explainer`、`effective-html`、`ponytail`、`eli5`、`init-deep`、`mermaid-diagram`、`excalidraw-diagram`、`playwright-cli`、`terminal-browser`，全部默认选中，可取消），并备份后增量更新 `opencode.jsonc`：
+
+```bash
+# 交互式安装（默认全选，可按编号取消）
+curl -fsSL https://raw.githubusercontent.com/zynoliu/omo-research/main/install.sh | bash
+
+# 非交互全默认安装 / 试跑 / 卸载
+curl -fsSL https://raw.githubusercontent.com/zynoliu/omo-research/main/install.sh | bash -s -- --yes
+bunx opencode-tldr install --dry-run
+bunx opencode-tldr uninstall
+```
+
+## 安装（手动 / 本地开发）
 
 1. 确认宿主版本：
 
@@ -30,7 +44,7 @@ opencode --version   # 期望 v2.4.2
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugin": ["/absolute/path/to/packages/omo-v2/src/index.ts"],
+  "plugin": ["/absolute/path/to/packages/omo-v2/src/plugin.ts"],
   "experimental": {
     "todo": true
   }
@@ -186,7 +200,7 @@ curl -u opencode:<password> -X POST http://127.0.0.1:<port>/api/session/<sid>/co
 
 ## 不包含
 
-team 的嵌套与 depth 2、跨设备同步、TUI 写操作、todo-runner、完整 dashboard TUI、npm 发布；独立的计划访谈 TUI 表单和三个只读视图已包含在 `omo-v2/tui`。
+team 的嵌套与 depth 2、跨设备同步、TUI 写操作、todo-runner、完整 dashboard TUI、npm 发布；独立的计划访谈 TUI 表单和三个只读视图已包含在 `opencode-tldr/tui`。
 
 ## 文档
 
@@ -197,8 +211,8 @@ team 的嵌套与 depth 2、跨设备同步、TUI 写操作、todo-runner、完�
 
 ## Skill 与命令清单
 
-- **Skill**：`omo-v2` **不自带、也不向宿主注入任何 Skill**（核心工作流已在插件模式指令与代理提示词中内嵌）。OpenCode 里出现的其他 Skill 均来自你本地的用户/项目配置。
-  - 第三方 Skill 建议优先搭配垂直领域/代码质量规范类（如 `ponytail`、`design-taste-frontend`、`unslop`），以**纯 `SKILL.md` 形式**加载，避免以第二插件形式或叠加另一套 plan/execute 编排框架与 `omo-v2` 冲突。
+- **Skill**：`opencode-tldr` **不自带、也不向宿主注入任何 Skill**（核心工作流已在插件模式指令与代理提示词中内嵌）。OpenCode 里出现的其他 Skill 均来自你本地的用户/项目配置。
+  - 第三方 Skill 建议优先搭配垂直领域/代码质量规范类（如 `ponytail`、`design-taste-frontend`、`unslop`），以**纯 `SKILL.md` 形式**加载，避免以第二插件形式或叠加另一套 plan/execute 编排框架与 `opencode-tldr` 冲突。
 - **核心命令**（10 个）：`/plan`、`/execute`（支持 `<slug|id|path>` 与 `--worktree`）、`/cancel`、`/stop-continuation`、`/review`、`/quick`、`/approve`、`/status`、`/tasks`、`/task`。
 - **TUI 命令**（6 个）：`/omo`、`/omo-plan`、`/omo-ledger`、`/omo-artifacts`、`/omo-team`、`/plan-form`。
 - **可选模块命令**：
@@ -208,7 +222,7 @@ team 的嵌套与 depth 2、跨设备同步、TUI 写操作、todo-runner、完�
 
 ## 推荐接入的 MCP
 
-`omo-v2` 不自动向宿主注入外部 MCP，建议在 `opencode.jsonc` 按需接入与插件互补的 MCP：
+`opencode-tldr` 不自动向宿主注入外部 MCP，建议在 `opencode.jsonc` 按需接入与插件互补的 MCP：
 
 - **强推必装（远程免部署）**：
   - `context7`：`https://mcp.context7.com/mcp`（查询最新官方文档）

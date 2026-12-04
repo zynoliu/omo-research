@@ -1,8 +1,11 @@
 {
-  "name": "omo-v2",
+  "name": "opencode-tldr",
   "version": "0.1.0",
-  "private": true,
+  "description": "TLDR (Too Lazy; Done Right) — evidence-gated OpenCode v2 plugin orchestrated by Root",
   "type": "module",
+  "bin": {
+    "opencode-tldr": "./bin/omo-v2.ts"
+  },
   "exports": {
     ".": "./src/plugin.ts",
     "./tui": "./src/tui.tsx"

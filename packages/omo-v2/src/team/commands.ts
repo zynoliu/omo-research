@@ -18,7 +18,7 @@ async function notify(deps: TeamDeps, sessionID: string, text: string): Promise<
 
 export function registerTeamCommands(editor: { add: (definition: unknown) => void }, deps: TeamCommandDeps): void {
   const add = (name: string, description: string, execute: (input: Invocation) => Promise<void>) =>
-    editor.add({ name, description: `(omo-v2) ${description}`, execute: (input: Invocation) => execute(input) })
+    editor.add({ name, description: `(tldr) ${description}`, execute: (input: Invocation) => execute(input) })
   const store = teamStore(deps)
 
   add("team", "Open a team: record the request and wait for team_create.", async (input) => {
