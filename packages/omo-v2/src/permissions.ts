@@ -136,10 +136,12 @@ export function quickPermissions(layout: Layout, files: string[] = []): Permissi
 }
 
 export function planPermissions(layout: Layout): PermissionRule[] {
+  const drafts = toProjectRelative(layout.project, layout.drafts)
   const plans = toProjectRelative(layout.project, layout.plans)
   return dedupeRules([
     { action: "*", resource: "*", effect: "allow" },
     { action: "edit", resource: "*", effect: "deny" },
+    { action: "edit", resource: `${drafts}/*`, effect: "allow" },
     { action: "edit", resource: `${plans}/*`, effect: "allow" },
     { action: "edit", resource: `${plans}/*.progress.json`, effect: "deny" },
     ...controlPathDeny(layout),

@@ -6,7 +6,7 @@
 
 - 单入口 `main`：隐藏宿主内置 `build` 和 `plan`，可见 primary 只有 `main`，内置 Intent Gate 与用户语言自动对齐。
 - 模式：`main`、`plan`、`execute`、`review`、`quick`，写入 session metadata，命令层切换权限。
-- 计划与评审：`/plan <request>` 先探索仓库，遇欠指定需求强制先澄清访谈再落盘 `.omo/plans/<slug>.md`；支持 Option A（直接 `/execute`）、Option B（轻量正交并行评审）、Option C（多轮对抗 `hyperplan` 评审，Bounded Convergence 上限 5 轮）。`/execute` 自动审批最新计划，无需先手动 `/approve`。
+- 计划与评审：`/plan <request>` 先探索仓库，遇欠指定需求先澄清访谈，写入持久化草稿 `.omo/drafts/<slug>.md`（含理想状态、现状差距与 `awaiting-approval`）经用户确认后再落盘 `.omo/plans/<slug>.md`（含并行 `Wave` 与 `F1–F4` 终验波次）；支持 Option A（直接 `/execute`）、Option B（轻量正交并行评审）、Option C（多轮对抗 `hyperplan` 评审，Bounded Convergence 上限 5 轮）。`/execute` 自动审批最新计划，无需先手动 `/approve`。
 - 任务：`task` 工具通过公开 `session.create({parentID})` + `session.prompt({resume:true})` 创建子会话；TaskRecord 状态机与 TaskEvent 可重放。child 结束后停在 `waiting`，main 必须用 `task_complete` 绑定同 task 的 PASS ledger 才进入 `succeeded`，或用 `task_fail` 记 `failed`。
 - 评审角色：`plan-consultant`、`plan-reviewer`、`code-reviewer`、`qa`、`gate` 全部是只读 subagent；`review_report` 把报告写到 `.omo/artifacts/reviews`。`/review` 进入真正只读的 review 模式并启动 `code-reviewer`，报告落盘后才能作为 plan task 的 merge 输入。
 - Docs：`docs` subagent 只读源码、只写文档路径；与 executor 的写权限边界不同，因此按 tool 边界使用独立 agent，而不是 writing category。
@@ -72,7 +72,7 @@ opencode --standalone debug agents
 /tasks
 ```
 
-`/plan` 模式下仅 `.omo/plans/*.md` 可写，写入任何业务文件会被 `E_PLAN_MODE_READONLY` 明确拦截并提示运行 `/execute` 或 `/cancel`；同时禁止模型在聊天中直接吐出业务代码让用户复制粘贴。`/execute` 自动批准当前最新计划（不会误绑旧计划），执行模式下 `main` 通过 `task` 委派 `executor` 并在 `todowrite` 可用时同步计划进度。`/approve` 仍保留作为可选的预批准命令。
+`/plan` 模式下仅 `.omo/drafts/*.md` 与 `.omo/plans/*.md` 可写，写入任何业务文件会被 `E_PLAN_MODE_READONLY` 明确拦截并提示运行 `/execute` 或 `/cancel`；同时禁止模型在聊天中直接吐出业务代码让用户复制粘贴。`/execute` 自动批准当前最新计划（不会误绑旧计划），按 `Wave` 顺序委派 `executor` 执行并在所有实现项完成后并行跑 `F1–F4` 终验波次。`/approve` 仍保留作为可选的预批准命令。
 
 如需使用 TUI 图形访谈表单，可通过 `/plan-form` 逐题打开七问弹窗，提交后同样写入草稿计划。
 

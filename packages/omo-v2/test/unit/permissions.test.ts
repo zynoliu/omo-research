@@ -68,6 +68,7 @@ describe("permission resources", () => {
     expect(planPermissions(layout)).toEqual([
       { action: "*", resource: "*", effect: "allow" },
       { action: "edit", resource: "*", effect: "deny" },
+      { action: "edit", resource: ".omo/drafts/*", effect: "allow" },
       { action: "edit", resource: ".omo/plans/*", effect: "allow" },
       { action: "edit", resource: ".omo/plans/*.progress.json", effect: "deny" },
       { action: "edit", resource: ".omo/tasks/*", effect: "deny" },

@@ -6,6 +6,7 @@ import { canonicalRoot, resolveInside } from "../util/paths"
 export type Layout = {
   project: string
   root: string
+  drafts: string
   plans: string
   approvals: string
   boulder: string
@@ -31,6 +32,7 @@ export function createLayout(project: string, config: PluginConfig): Layout {
   const layout: Layout = {
     project: canonical,
     root,
+    drafts: join(root, "drafts"),
     plans: resolveInside(canonical, config.plan.planDir),
     approvals: join(root, "approvals"),
     boulder: join(root, "boulder"),
@@ -51,6 +53,7 @@ export function createLayout(project: string, config: PluginConfig): Layout {
   }
   for (const path of [
     layout.root,
+    layout.drafts,
     layout.plans,
     layout.approvals,
     layout.boulder,
