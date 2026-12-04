@@ -144,7 +144,7 @@ function validateCommands(
       root: layout.project,
       ...(extraRoot ? { worktree: extraRoot } : {}),
       workdir: cwd,
-      profile: "verify",
+      profile: "write",
       ...(verificationCommands ? { verificationCommands } : {}),
     })
     if (!policy.ok) fail("E_EVIDENCE_MISSING", `command is not replayable: ${policy.reason}`)

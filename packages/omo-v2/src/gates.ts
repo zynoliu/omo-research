@@ -403,7 +403,7 @@ export async function replayLedgerCommand(
     command: command.argv.join(" "),
     root: deps.layout.project,
     ...(task?.worktree ? { worktree: realOrResolved(deps.layout.project, task.worktree) } : {}),
-    profile: "verify",
+    profile: "write",
     ...(deps.verificationCommands ? { verificationCommands: deps.verificationCommands } : {}),
   })
   if (!commandPolicy.ok) fail("E_REPLAY_FAILED", `recorded command is not replayable: ${commandPolicy.reason}`)

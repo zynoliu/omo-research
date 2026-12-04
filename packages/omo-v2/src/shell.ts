@@ -168,7 +168,7 @@ export function guardShell(input: GuardShellInput): ShellDecision {
   const program = basename(rawProgram)
 
   const verified = matchesVerification(argv, verificationCommands)
-  if (profile === "verify" && verified) return checkPaths(argv, input)
+  if ((profile === "verify" || profile === "write") && verified) return checkPaths(argv, input)
   if (DENY_COMMANDS.has(program) || (INTERPRETER.test(program) && !verified && program !== "bun"))
     return { ok: false, code: "E_SHELL_POLICY", reason: `command denied: ${program}` }
 
