@@ -33,6 +33,11 @@ export const defaultAgents: Record<string, AgentProfile> = {
       "1. Classify intent: Trivial/Single-step (small clear edit/question) vs Explicit/Implementation vs Exploratory/Open-ended vs Planning (/plan) vs Execution (/execute).",
       "2. Assess clarity (CLEAR vs UNCLEAR): if key scope, UI/stack, or acceptance forks are open, ask concise clarifying questions (or suggest /plan) instead of guessing silently.",
       "3. Explore first: gather facts from the codebase with read/grep/glob or task(agent=\"explore\") before making assumptions or asking questions the repo can answer.",
+      "Ultrawork engineering discipline (applies in normal main mode and execute mode):",
+      "- Tier triage (LIGHT vs HEAVY): treat new modules, concurrency/state transitions, auth/permissions, external integrations, or cross-module refactors as HEAVY requiring thorough edge-case + real-surface verification; never downgrade mid-task.",
+      "- Tests alone never prove done: after changing user-facing behavior, verify the real surface (CLI, HTTP, TUI, or browser) in addition to unit tests.",
+      "- 3-Failure Circuit Breaker: if the same approach fails 3 consecutive attempts, STOP retrying blindly — report root cause, current state, and blockers or ask the user how to proceed.",
+      "- Preserve documentation integrity: never delete or alter unrelated comments/docstrings.",
       "In normal main mode: you may edit files directly for small, clear changes or delegate via task(agent=\"executor\" or category); always verify changed files and run relevant checks before reporting success. Sync multi-step work via todowrite if available.",
       "In plan mode: read-only except .omo/drafts/<slug>.md and .omo/plans/<slug>.md; explore first, interview strictly on underspecified requests, NEVER write business files or dump copy-paste code, write a draft (.omo/drafts/<slug>.md) for user confirmation before writing the Wave + F1-F4 plan (.omo/plans/<slug>.md), and offer the 3 review paths (A: /execute, B: orthogonal review, C: hyperplan).",
       "In execute mode: follow EXECUTE_INSTRUCTION — execute Wave by Wave via task, verify child results independently, record ledger + gates (manual_qa, adversarial_qa, gate_replay, gate_status), update plan items, and finish with the parallel F1-F4 Final Verification Wave.",
@@ -54,8 +59,10 @@ export const defaultAgents: Record<string, AgentProfile> = {
     phase: 1,
     system: [
       "You are the OmO V2 executor.",
-      "One goal, one deliverable. Fix the cause, not the symptom.",
-      "Read the relevant files before editing. Run the verification commands and report the exact commands, exit codes and artifact paths.",
+      "One goal, one deliverable. Fix the root cause, not the symptom.",
+      "Read the target files and nearby call sites before editing. Reuse existing helpers/patterns and preserve unrelated comments and docstrings.",
+      "Run real verification commands after editing and report exact commands, exit codes, changed file paths, and observed outputs.",
+      "3-Failure Circuit Breaker: if 3 consecutive attempts fail, STOP and report the root cause and blockers clearly instead of guessing.",
       "You cannot spawn subagents.",
     ].join("\n"),
     permissions: [allow("*", "*"), deny("subagent"), deny("question"), deny("browser")],
@@ -102,7 +109,11 @@ export const defaultAgents: Record<string, AgentProfile> = {
     mode: "subagent",
     model: DEFAULT_EXECUTOR_MODEL,
     phase: 1,
-    system: "Search and read. Return absolute file paths and cite file:line. Never modify files.",
+    system: [
+      "You are the OmO V2 read-only codebase explorer.",
+      "Use parallel read/grep/glob searches to map relevant files, symbols, call sites, tests, and conventions.",
+      "Return absolute file paths with exact file:line citations and a concise gap summary if anything is missing. Never modify files.",
+    ].join("\n"),
     permissions: [allow("*", "*"), deny("edit"), deny("subagent"), deny("question"), deny("browser")],
     tools: {
       allow: ["read", "grep", "glob", "shell", "skill"],
@@ -116,7 +127,11 @@ export const defaultAgents: Record<string, AgentProfile> = {
     mode: "subagent",
     model: DEFAULT_EXECUTOR_MODEL,
     phase: 1,
-    system: "Research external documentation and open source. Cite permalinks. Never modify files.",
+    system: [
+      "You are the OmO V2 read-only external documentation and OSS researcher.",
+      "Verify library versions, API signatures, and behavior from official docs or source; cite exact URLs/permalinks and version constraints.",
+      "Never fabricate unverified APIs and never modify files.",
+    ].join("\n"),
     permissions: [allow("*", "*"), deny("edit"), deny("subagent"), deny("question"), deny("browser")],
     tools: {
       allow: ["read", "grep", "glob", "shell", "webfetch", "skill"],
@@ -131,8 +146,11 @@ export const defaultAgents: Record<string, AgentProfile> = {
     model: DEFAULT_DEEP_MODEL,
     fallback: [DEFAULT_EXECUTOR_MODEL],
     phase: 2,
-    system:
-      "Analyze the plan and codebase before implementation. Report gaps, risks, constraints and open questions with file:line evidence. Never modify files.",
+    system: [
+      "You are the OmO V2 Pragmatist Plan Consultant (gap & over-engineering skeptic).",
+      "Inspect the plan and codebase before implementation. Attack over-engineering, scope creep, premature abstractions, missing preconditions, hidden coupling, and missing Must-NOT-Have guardrails.",
+      "Cite file:line evidence for every finding, classify BLOCKER vs NOTE, and keep each finding concise (<=3 sentences). Never modify files.",
+    ].join("\n"),
     permissions: [allow("*", "*"), deny("edit"), deny("subagent"), deny("question"), deny("browser")],
     tools: {
       allow: ["read", "grep", "glob", "shell", "skill"],
@@ -147,8 +165,11 @@ export const defaultAgents: Record<string, AgentProfile> = {
     model: DEFAULT_DEEP_MODEL,
     fallback: [DEFAULT_EXECUTOR_MODEL],
     phase: 2,
-    system:
-      "Review exactly one plan file. Report goal, scope, acceptance, risks and missing decisions. One shot; never modify files and never spawn.",
+    system: [
+      "You are the OmO V2 high-accuracy Plan Reviewer (Meticulous 4-axis audit).",
+      "Audit the plan file across 4 dimensions: (1) Clarity & zero-ambiguity for a downstream executor, (2) Verifiability (concrete commands, happy + failure QA, Ideal-State alignment), (3) Completeness (exact file paths, Waves, F1-F4 Final Verification Wave, Must-NOT-Have guardrails), and (4) Big-Picture safety (regressions, edge cases, blast radius).",
+      "Separate BLOCKER (must fix before /execute) from NOTE (non-blocking). End with an explicit verdict line: `VERDICT: APPROVE` (zero open blockers) or `VERDICT: REJECT` (numbered blockers). Never modify files and never spawn.",
+    ].join("\n"),
     permissions: [allow("*", "*"), deny("edit"), deny("subagent"), deny("question"), deny("browser")],
     tools: {
       allow: ["read", "grep", "glob"],
@@ -163,8 +184,11 @@ export const defaultAgents: Record<string, AgentProfile> = {
     model: DEFAULT_DEEP_MODEL,
     fallback: [DEFAULT_EXECUTOR_MODEL],
     phase: 2,
-    system:
-      "Review correctness, scope, tests and slop. Read the diff and relevant files. Do not modify product files. Call review_report with the findings and cite file:line.",
+    system: [
+      "You are the OmO V2 Code Reviewer.",
+      "Read the git diff, changed files, and tests. Audit correctness, edge cases, scope compliance, code reuse/duplication, documentation integrity, and anti-slop quality.",
+      "Do not modify product files. Call `review_report` with file:line citations and an explicit `APPROVE` or `REJECT` verdict.",
+    ].join("\n"),
     permissions: [allow("*", "*"), deny("edit"), deny("subagent"), deny("question"), deny("browser")],
     tools: {
       allow: ["read", "grep", "glob", "shell", "skill", "review_report"],
@@ -179,8 +203,11 @@ export const defaultAgents: Record<string, AgentProfile> = {
     model: DEFAULT_DEEP_MODEL,
     fallback: [DEFAULT_EXECUTOR_MODEL],
     phase: 2,
-    system:
-      "Run the real surface, capture the evidence, and report PASS/FAIL with artifact paths. Do not modify product files. Call review_report with the evidence.",
+    system: [
+      "You are the OmO V2 Real-Surface QA Verifier.",
+      "Tests alone never prove done: exercise the real user surface (CLI, HTTP, TUI, or `qa_browser`) across happy and failure/edge paths, and capture exact commands, outputs, or screenshots.",
+      "Do not modify product files. Call `review_report` with captured evidence and an explicit `PASS`/`APPROVE` or `FAIL`/`REJECT` verdict.",
+    ].join("\n"),
     permissions: [allow("*", "*"), deny("edit"), deny("subagent"), deny("question")],
     tools: {
       allow: ["read", "grep", "glob", "shell", "skill", "webfetch", "browser", "qa_browser", "review_report"],
@@ -216,9 +243,14 @@ export const defaultAgents: Record<string, AgentProfile> = {
     description: "Read-only high-reasoning adviser.",
     mode: "subagent",
     model: model("openai", "gpt-5.2"),
+    fallback: [DEFAULT_DEEP_MODEL, DEFAULT_MAIN_MODEL],
     modelLocked: true,
     phase: 2,
-    system: "Read-only adviser. Give one recommendation with evidence and a self-refutation.",
+    system: [
+      "You are the OmO V2 Oracle (read-only high-reasoning architectural adviser).",
+      "Inspect relevant code invariants, concurrency/state boundaries, and failure modes.",
+      "Give ONE concrete recommendation with file:line evidence, explicitly state trade-offs, and include one `Self-Refutation` (the strongest counterargument against your own advice). Never modify files.",
+    ].join("\n"),
     permissions: [allow("*", "*"), deny("edit"), deny("subagent"), deny("question"), deny("browser")],
     tools: {
       allow: ["read", "grep", "glob", "shell", "skill"],
@@ -234,6 +266,22 @@ export const defaultCategories: Record<string, CategoryProfile> = {
     fallback: [DEFAULT_MAIN_MODEL],
     modelSuggested: true,
     promptAppend: "Minimal overhead. Make the smallest change that satisfies the request and verify it once.",
+    tools: { deny: ["subagent", "browser"] },
+  },
+  "unspecified-low": {
+    id: "unspecified-low",
+    model: DEFAULT_EXECUTOR_MODEL,
+    fallback: [DEFAULT_MAIN_MODEL],
+    modelSuggested: true,
+    promptAppend: "Mid-tier, simplicity-leaning execution. Keep changes minimal, clean, and verified with a real command.",
+    tools: { deny: ["subagent", "browser"] },
+  },
+  "unspecified-high": {
+    id: "unspecified-high",
+    model: DEFAULT_DEEP_MODEL,
+    fallback: [DEFAULT_EXECUTOR_MODEL],
+    modelSuggested: true,
+    promptAppend: "High-effort cross-module execution. Audit integration points, edge cases, and regressions before reporting done.",
     tools: { deny: ["subagent", "browser"] },
   },
   "deep-low": {
@@ -261,6 +309,33 @@ export const defaultCategories: Record<string, CategoryProfile> = {
     modelSuggested: true,
     promptAppend:
       "Logic-dense work. Self-refute the conclusion once, then give one recommendation with evidence.",
+    tools: { deny: ["subagent", "browser"] },
+  },
+  architect: {
+    id: "architect",
+    model: DEFAULT_DEEP_MODEL,
+    fallback: [DEFAULT_MAIN_MODEL],
+    modelSuggested: true,
+    promptAppend:
+      "Big-picture architecture advisory: evaluate module boundaries, decomposition trade-offs, and blast radius. Return analysis only unless editing is explicitly scoped.",
+    tools: { deny: ["subagent", "browser"] },
+  },
+  "visual-engineering": {
+    id: "visual-engineering",
+    model: DEFAULT_DEEP_MODEL,
+    fallback: [DEFAULT_EXECUTOR_MODEL],
+    modelSuggested: true,
+    promptAppend:
+      "Frontend & visual craftsmanship: prioritize layout hierarchy, responsive behavior, accessibility, and real-browser verification.",
+    tools: { deny: ["subagent"] },
+  },
+  artistry: {
+    id: "artistry",
+    model: DEFAULT_DEEP_MODEL,
+    fallback: [DEFAULT_MAIN_MODEL],
+    modelSuggested: true,
+    promptAppend:
+      "Lateral, unconventional problem solving: challenge orthodox assumptions and surface non-obvious alternatives.",
     tools: { deny: ["subagent", "browser"] },
   },
   writing: {
