@@ -375,7 +375,13 @@ function noNetworkCommand(argv: string[]): string[] {
   if (process.platform === "darwin") {
     if (!existsSync("/usr/bin/sandbox-exec"))
       fail("E_REPLAY_FAILED", "no no-network sandbox is available; refusing to replay without one")
-    return ["/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)(deny network*)", "--", ...argv]
+    return [
+      "/usr/bin/sandbox-exec",
+      "-p",
+      '(version 1)(allow default)(deny network*)(allow network* (local ip "localhost:*"))(allow network* (remote ip "localhost:*"))',
+      "--",
+      ...argv,
+    ]
   }
   if (process.platform === "linux") {
     const unshare = findInPath("unshare")

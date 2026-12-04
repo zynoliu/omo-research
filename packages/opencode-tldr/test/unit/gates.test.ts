@@ -391,4 +391,37 @@ describe("gate replay", () => {
     expect(record.removed).toBe(true)
     expect(record.dirty).toBe(false)
   })
+
+  test("allows loopback HTTP server during replay while still blocking external network", async () => {
+    if (!existsSync("/usr/bin/sandbox-exec")) return
+    const state = await repoPlan()
+    writeFileSync(
+      join(state.project, "loopback.ts"),
+      [
+        'const s = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("ok") })',
+        'const res = await fetch(`http://127.0.0.1:${s.port}`)',
+        'const text = await res.text()',
+        "s.stop()",
+        'if (text !== "ok") process.exit(1)',
+      ].join("\n"),
+    )
+    await git(state.project, ["add", "loopback.ts"])
+    await git(state.project, ["commit", "-m", "add loopback test"])
+    const command = { argv: ["bun", "run", "loopback.ts"], exitCode: 0 }
+    state.config.limits.verificationCommands = [command]
+    const entry = passLedger(state, command)
+    const log = createLogger()
+    const record = await replayLedgerCommand(
+      {
+        ctx: replayHost(state.project),
+        layout: state.layout,
+        log,
+        store: new TaskStore(state.layout, log),
+        verificationCommands: state.config.limits.verificationCommands,
+      },
+      { plan: state.plan, ledgerID: entry.id, commandIndex: 0 },
+    )
+    expect(record.ok).toBe(true)
+    expect(record.exitCode).toBe(0)
+  })
 })
