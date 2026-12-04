@@ -19,7 +19,7 @@
 
 ## 一键安装（推荐）
 
-支持 OpenCode `v2.x`（已在 `v2.4.2` 完整验证）。安装脚本会自动检测/补齐 `bun`、交互式勾选配套 MCP（`context7`、`grep_app`、`ast-grep`、`lsp`、`codegraph`）与 Skill（`visual-explainer`、`effective-html`、`ponytail`、`eli5`、`init-deep`、`mermaid-diagram`、`excalidraw-diagram`、`playwright-cli`、`terminal-browser`，全部默认选中，可取消），并备份后增量更新 `opencode.jsonc`：
+支持 OpenCode `v2.x`（已在 `v2.4.2` 完整验证）。安装脚本会自动检测/补齐 `bun`、交互式勾选配套 MCP（`context7`、`grep_app`、`ast-grep`）与 Skill（`visual-explainer`、`effective-html`、`ponytail`、`eli5`、`init-deep`、`mermaid-diagram`、`excalidraw-diagram`、`playwright-cli`、`terminal-browser`，全部默认选中，可取消），并备份后增量更新 `opencode.jsonc`：
 
 ```bash
 # 交互式安装（默认全选，可按编号取消）

@@ -5,7 +5,7 @@ export type McpCatalogItem = {
   defaultSelected: boolean
   config:
     | { type: "remote"; url: string; enabled: boolean }
-    | { type: "local"; command: string[]; enabled: boolean }
+    | { type: "local"; command: string[]; protocol?: string; enabled: boolean }
   requiredBins?: string[]
   autoInstallHint?: string
 }
@@ -52,36 +52,11 @@ export const MCP_CATALOG: McpCatalogItem[] = [
     config: {
       type: "local",
       command: ["uvx", "--from", "git+https://github.com/ast-grep/ast-grep-mcp", "ast-grep-server"],
+      protocol: "2026-07-28",
       enabled: true,
     },
     requiredBins: ["uvx", "ast-grep"],
     autoInstallHint: "brew install uv ast-grep (or install uv from https://astral.sh/uv)",
-  },
-  {
-    id: "lsp",
-    label: "lsp",
-    description: "Language Server MCP bridge for symbols/diagnostics (requires npx + typescript-language-server)",
-    defaultSelected: true,
-    config: {
-      type: "local",
-      command: ["npx", "-y", "mcp-language-server", "--workspace", ".", "--lsp", "typescript-language-server", "--", "--stdio"],
-      enabled: true,
-    },
-    requiredBins: ["npx", "typescript-language-server"],
-    autoInstallHint: "bun add -g typescript-language-server typescript",
-  },
-  {
-    id: "codegraph",
-    label: "codegraph",
-    description: "Repository code-graph analysis for impact radius & refactors (requires npx)",
-    defaultSelected: true,
-    config: {
-      type: "local",
-      command: ["npx", "-y", "@astudioplus/codegraph-mcp"],
-      enabled: true,
-    },
-    requiredBins: ["npx"],
-    autoInstallHint: "Install Node.js / npm (https://nodejs.org)",
   },
 ]
 

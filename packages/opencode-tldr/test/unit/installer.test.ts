@@ -84,8 +84,8 @@ describe("installer version and selection", () => {
     const keptAll = parseToggleInput(MCP_CATALOG, "")
     expect(keptAll.map((i) => i.id)).toEqual(MCP_CATALOG.map((i) => i.id))
 
-    const unchecked = parseToggleInput(MCP_CATALOG, "3, 5")
-    expect(unchecked.map((i) => i.id)).toEqual(["context7", "grep_app", "lsp"])
+    const unchecked = parseToggleInput(MCP_CATALOG, "3")
+    expect(unchecked.map((i) => i.id)).toEqual(["context7", "grep_app"])
 
     expect(parseToggleInput(MCP_CATALOG, "none")).toEqual([])
   })
@@ -145,12 +145,9 @@ describe("installer end-to-end with mocked runner", () => {
     const mcp = updated.mcp as Record<string, unknown>
     expect(mcp.context7).toBeDefined()
     expect(mcp.grep_app).toBeDefined()
-    expect(mcp.codegraph).toBeDefined()
-    // ast-grep & lsp were missing binaries in mocked runner, so skipped without aborting
+    // ast-grep was missing binaries in mocked runner, so skipped without aborting
     expect(mcp["ast-grep"]).toBeUndefined()
-    expect(mcp.lsp).toBeUndefined()
     expect(res.warnings.some((w) => w.includes("ast-grep"))).toBe(true)
-    expect(res.warnings.some((w) => w.includes("lsp"))).toBe(true)
 
     expect(existsSync(join(skillsDir, "visual-explainer", "SKILL.md"))).toBe(true)
     expect(existsSync(join(skillsDir, "terminal-browser", "SKILL.md"))).toBe(true)

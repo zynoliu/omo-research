@@ -27,7 +27,7 @@
 
 ### 方式 A：一键安装（推荐）
 
-默认全选推荐 MCP（`context7`、`grep_app`、`ast-grep`、`lsp`、`codegraph`）与配套 Skill（`visual-explainer`、`effective-html`、`ponytail`、`eli5`、`init-deep`、`mermaid-diagram`、`excalidraw-diagram`、`playwright-cli`、`terminal-browser`），支持按编号取消；修改 `opencode.jsonc` 前自动生成 `.bak` 备份：
+默认全选推荐 MCP（`context7`、`grep_app`、`ast-grep`）与配套 Skill（`visual-explainer`、`effective-html`、`ponytail`、`eli5`、`init-deep`、`mermaid-diagram`、`excalidraw-diagram`、`playwright-cli`、`terminal-browser`），支持按编号取消；修改 `opencode.jsonc` 前自动生成 `.bak` 备份：
 
 ```bash
 # 交互式安装

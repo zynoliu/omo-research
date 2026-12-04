@@ -155,10 +155,11 @@ export function ensureMcpDependencies(
     if (!hasBinary("ast-grep", runner) && !hasBinary("sg", runner) && hasBinary("brew", runner)) {
       runner(["brew", "install", "ast-grep"])
     }
-  } else if (item.id === "lsp") {
-    if (!hasBinary("typescript-language-server", runner)) {
-      if (hasBinary("bun", runner)) runner(["bun", "add", "-g", "typescript-language-server", "typescript"])
-      else if (hasBinary("npm", runner)) runner(["npm", "install", "-g", "typescript-language-server", "typescript"])
+    if (hasBinary("uvx", runner)) {
+      // Pre-warm uvx environment so OpenCode does not time out on first handshake
+      runner(["uvx", "--from", "git+https://github.com/ast-grep/ast-grep-mcp", "ast-grep-server", "--help"], {
+        timeoutMs: 30_000,
+      })
     }
   }
 
@@ -307,8 +308,9 @@ export async function runInstaller(options: InstallOptions = {}): Promise<{ ok: 
     if (!options.dryRun) {
       const { backupPath } = writeOpenCodeConfigWithBackup(configPath, {
         removePlugins: [pluginEntry, "opencode-tldr"],
+        mcpRemove: [...MCP_CATALOG.map((m) => m.id), "lsp", "codegraph"],
       })
-      console.log(`Removed opencode-tldr plugin from ${configPath}${backupPath ? ` (backup: ${backupPath})` : ""}`)
+      console.log(`Removed opencode-tldr plugin and companion MCP entries from ${configPath}${backupPath ? ` (backup: ${backupPath})` : ""}`)
     } else {
       console.log(`[dry-run] Would remove opencode-tldr plugin from ${configPath}`)
     }
