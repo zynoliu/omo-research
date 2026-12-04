@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_URL="${TLDR_REPO:-https://github.com/zynoliu/omo-research.git}"
+REPO_URL="${TLDR_REPO:-https://github.com/zynoliu/tldr.git}"
 REPO_REF="${TLDR_REF:-main}"
 INSTALL_DIR="${TLDR_HOME:-$HOME/.local/share/opencode-tldr}"
 

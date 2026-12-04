@@ -31,10 +31,10 @@
 
 ```bash
 # 交互式安装
-curl -fsSL https://raw.githubusercontent.com/zynoliu/omo-research/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/zynoliu/tldr/main/install.sh | bash
 
 # 非交互全默认安装 / 本地试跑 / 卸载
-curl -fsSL https://raw.githubusercontent.com/zynoliu/omo-research/main/install.sh | bash -s -- --yes
+curl -fsSL https://raw.githubusercontent.com/zynoliu/tldr/main/install.sh | bash -s -- --yes
 bunx opencode-tldr install --dry-run
 bunx opencode-tldr uninstall
 ```
@@ -52,7 +52,7 @@ opencode --version
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugin": ["/absolute/path/to/omo-research/packages/omo-v2/src/plugin.ts"],
+  "plugin": ["/absolute/path/to/tldr/packages/omo-v2/src/plugin.ts"],
   "experimental": {
     "todo": true
   }

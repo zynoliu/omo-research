@@ -23,10 +23,10 @@
 
 ```bash
 # 交互式安装（默认全选，可按编号取消）
-curl -fsSL https://raw.githubusercontent.com/zynoliu/omo-research/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/zynoliu/tldr/main/install.sh | bash
 
 # 非交互全默认安装 / 试跑 / 卸载
-curl -fsSL https://raw.githubusercontent.com/zynoliu/omo-research/main/install.sh | bash -s -- --yes
+curl -fsSL https://raw.githubusercontent.com/zynoliu/tldr/main/install.sh | bash -s -- --yes
 bunx opencode-tldr install --dry-run
 bunx opencode-tldr uninstall
 ```
