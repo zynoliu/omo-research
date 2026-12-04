@@ -53,7 +53,7 @@ export function defaultSkillsDir(home = homedir()): string {
 }
 
 export function defaultOmoConfigPath(home = homedir()): string {
-  return join(home, ".omo", "omo-v2.jsonc")
+  return join(home, ".omo", "tldr.jsonc")
 }
 
 export function defaultPluginEntry(): string {

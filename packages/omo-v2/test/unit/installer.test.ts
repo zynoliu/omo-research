@@ -95,7 +95,7 @@ describe("installer end-to-end with mocked runner", () => {
   test("installs available MCPs, skips missing-dep MCPs with warning, backs up config, and uninstalls cleanly", async () => {
     const dir = mkdtempSync(join(tmpdir(), "omo-installer-"))
     const configPath = join(dir, "opencode.jsonc")
-    const omoConfigPath = join(dir, ".omo", "omo-v2.jsonc")
+    const omoConfigPath = join(dir, ".omo", "tldr.jsonc")
     const skillsDir = join(dir, "skills")
     const pluginEntry = "/tmp/omo-v2/src/plugin.ts"
 

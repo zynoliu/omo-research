@@ -542,8 +542,18 @@ export function loadConfig(input: LoadConfigInput): LoadedConfig {
   const sources: ConfigSource[] = ["defaults"]
   let config = defaultConfig(directory)
 
-  const globalPath = env.OMO_V2_CONFIG_GLOBAL ?? join(homedir(), ".omo", "omo-v2.jsonc")
-  const projectPath = env.OMO_V2_CONFIG_PROJECT ?? join(directory, ".omo", "omo-v2.jsonc")
+  const defaultGlobal = existsSync(join(homedir(), ".omo", "tldr.jsonc"))
+    ? join(homedir(), ".omo", "tldr.jsonc")
+    : existsSync(join(homedir(), ".omo", "omo-v2.jsonc"))
+      ? join(homedir(), ".omo", "omo-v2.jsonc")
+      : join(homedir(), ".omo", "tldr.jsonc")
+  const defaultProject = existsSync(join(directory, ".omo", "tldr.jsonc"))
+    ? join(directory, ".omo", "tldr.jsonc")
+    : existsSync(join(directory, ".omo", "omo-v2.jsonc"))
+      ? join(directory, ".omo", "omo-v2.jsonc")
+      : join(directory, ".omo", "tldr.jsonc")
+  const globalPath = env.TLDR_CONFIG_GLOBAL ?? env.OMO_V2_CONFIG_GLOBAL ?? defaultGlobal
+  const projectPath = env.TLDR_CONFIG_PROJECT ?? env.OMO_V2_CONFIG_PROJECT ?? defaultProject
 
   const globalRaw = readOptionalJsonc(globalPath, env)
   if (globalRaw !== undefined) {

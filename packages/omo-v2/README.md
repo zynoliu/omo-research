@@ -51,10 +51,10 @@ opencode --version   # 期望 v2.4.2
 }
 ```
 
-3. （可选）提供 OmO 配置。`limits.verificationCommands` 为可选配置；单模型场景只需指定 `agents.main.model` 即可启动：
+3. （可选）提供 TLDR 配置。`limits.verificationCommands` 为可选配置；单模型场景只需指定 `agents.main.model` 即可启动：
 
 ```jsonc
-// ~/.omo/omo-v2.jsonc（全局）或项目 .omo/omo-v2.jsonc（只能收窄）
+// ~/.omo/tldr.jsonc（全局）或项目 .omo/tldr.jsonc（只能收窄；兼容旧版 omo-v2.jsonc）
 {
   "schemaVersion": 1,
   "agents": {
@@ -109,7 +109,7 @@ curl -u opencode:<password> -X POST http://127.0.0.1:<port>/api/session/<sid>/co
 - shell 权限对齐宿主：所有通过 `shell` 工具发起的命令均交由 OpenCode 原生权限系统控制，插件不再在 `tool.execute.before` 中维护第二套命令拦截；仅插件内部直接 `Bun.spawn` 的自动化重放与记录（`gate_replay`、`command_record`）保留安全校验。
 - 内置 `subagent` 从工具面移除并在 `execute.before` 硬拒；`task` 自己 `permission.assert("subagent")`。
 - 子会话权限显式传入，不依赖宿主继承；executor 不能继续 spawn。
-- 项目级 `.omo/omo-v2.jsonc` 只能加 deny/ask，不能放宽安全字段。
+- 项目级 `.omo/tldr.jsonc` 只能加 deny/ask，不能放宽安全字段。
 
 ## Phase 2 review
 

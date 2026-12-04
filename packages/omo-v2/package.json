@@ -4,7 +4,7 @@
   "description": "TLDR (Too Lazy; Done Right) — evidence-gated OpenCode v2 plugin orchestrated by Root",
   "type": "module",
   "bin": {
-    "opencode-tldr": "./bin/omo-v2.ts"
+    "opencode-tldr": "./bin/opencode-tldr.ts"
   },
   "exports": {
     ".": "./src/plugin.ts",
