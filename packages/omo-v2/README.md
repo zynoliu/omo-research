@@ -125,7 +125,7 @@ curl -u opencode:<password> -X POST http://127.0.0.1:<port>/api/session/<sid>/co
 - `task_complete` 绑定 PASS evidence 后，`worktree_merge` 提交并合并；`worktree_cleanup` 只删除 clean worktree，dirty worktree 保留 status/diff/untracked 快照并拒绝删除。
 - 五道门：gate 1/2/5 自动评估，gate 3 manual QA 和 gate 4 adversarial QA 必须用真实 surface/artifact 或命令日志记录；`plan_item_update done` 要求五门 PASS 且至少一次 `gate_replay`。plan task 的 `worktree_merge` 还要求全部五门、至少一次成功 replay 和绑定 task/plan/item 的 reviewer report。
 - `gate_replay` 只接受 ledger 记录的 argv；ledger append 和 replay 都校验 argv，拒绝解释器、shell、破坏性命令和外部路径；在干净 worktree 中用 `sandbox-exec` 禁止联网，缺少 sandbox 时 fail closed；重放失败使 gate 报告 FAIL，不能保留 PASS。
-- `command_record` 用白名单子进程 env 执行验证命令，返回真实 envHash/outputSha256/receiptID；带 envHash 的 ledger command 必须引用匹配 receipt。QA 的 `qa_browser` 工具用 `Bun.WebView` 提供真实渲染 surface（`browser` 是宿主保留名，原始 handler 保留兼容）。
+- `command_record` 用白名单子进程 env 执行验证命令，返回真实 envHash/outputSha256/receiptID；带 envHash 的 ledger command 必须引用匹配 receipt。QA 的浏览器验收直接使用宿主原生 `browser` 工具或项目内的 Playwright。
 
 ## Phase 3 P3.1 WriteScope
 
@@ -214,7 +214,7 @@ team 的嵌套与 depth 2、跨设备同步、TUI 写操作、todo-runner、完�
   - `context7`：`https://mcp.context7.com/mcp`（查询最新官方文档）
   - `grep_app`：`https://mcp.grep.app`（跨开源仓库检索实现）
 - **中大型项目推荐**：对应语言的 **LSP MCP**、**`ast-grep` MCP**、**CodeGraph MCP**（提升 `/plan` 影响半径分析与重构准确率）。
-- **无需重复装**：文件读写/Git/终端类 MCP 与额外浏览器 MCP（直接使用宿主原生工具与 `qa_browser`）。
+- **无需重复装**：文件读写/Git/终端类 MCP（直接使用宿主原生工具）；如需完整 E2E 自动化测试，可在项目内安装 Playwright（通过 `shell` 运行）或按需接入 Playwright MCP。
 
 ## 测试
 

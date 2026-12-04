@@ -203,4 +203,34 @@ describe("plan -> execute command flow", () => {
     })
     expect(state.prompts[state.prompts.length - 1]).toContain("worktree: true")
   })
+
+  test("/cancel clears plan/quick session bindings and instructs the model not to implement", async () => {
+    const state = setup()
+    writeFileSync(join(state.layout.plans, "sample.md"), VALID_PLAN)
+
+    await state.definitions.get("execute").execute({
+      sessionID: "ses_main",
+      prompt: { text: "sample" },
+      delivery: "steer",
+    })
+    const before = (state.session().metadata as { omo?: Record<string, unknown> }).omo
+    expect(before?.mode).toBe("execute")
+    expect(before?.planID).toBe("plan_sample")
+
+    await state.definitions.get("cancel").execute({
+      sessionID: "ses_main",
+      prompt: { text: "" },
+      delivery: "steer",
+    })
+
+    const after = (state.session().metadata as { omo?: Record<string, unknown> }).omo
+    expect(after?.mode).toBe("main")
+    expect(after?.planID).toBeUndefined()
+    expect(after?.planPath).toBeUndefined()
+    expect(after?.planHash).toBeUndefined()
+    expect(after?.approvedPlanHash).toBeUndefined()
+    const lastSynthetic = state.synthetics[state.synthetics.length - 1]
+    expect(lastSynthetic).toContain("/cancel")
+    expect(lastSynthetic).toContain("do NOT implement")
+  })
 })

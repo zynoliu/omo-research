@@ -204,12 +204,32 @@ export function registerCommands(editor: { add: (definition: unknown) => void },
   add("cancel", "Leave the current mode; pause the boulder and release its lease.", async (input) => {
     const session = await getSession(deps.ctx, input.sessionID)
     const meta = metaOf(session)
+    const previousMode = meta.mode ?? "main"
     if (meta.planID && (meta.mode === "execute" || meta.mode === "plan")) {
       pauseBoulder(deps.layout, meta.planID, input.sessionID, "cancel")
     }
-    await setMode(deps.ctx, deps.layout, input.sessionID, "main", {}, deps.log)
-    await notify(deps, input.sessionID, "main mode")
-    deps.log.debug("command.cancel", { sessionID: input.sessionID })
+    await setMode(
+      deps.ctx,
+      deps.layout,
+      input.sessionID,
+      "main",
+      {
+        planID: undefined,
+        planPath: undefined,
+        planHash: undefined,
+        approvedPlanHash: undefined,
+        planStartedAt: undefined,
+        quickID: undefined,
+        quickFiles: undefined,
+      },
+      deps.log,
+    )
+    await notify(
+      deps,
+      input.sessionID,
+      `User ran /cancel to exit ${previousMode} mode and returned to main mode. STOP immediately: do NOT implement, edit files, or continue any prior plan, execution, or quick task. Briefly acknowledge the cancellation and wait for the user's next instruction.`,
+    )
+    deps.log.debug("command.cancel", { sessionID: input.sessionID, previousMode })
   })
 
   add("quick", "Enter quick mode for one small, reversible request and record a QuickRecord.", async (input) => {

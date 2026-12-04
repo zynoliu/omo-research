@@ -17,7 +17,6 @@ import { appendQuickEvidence, assertQuickScope, readQuickRecord } from "./quick"
 import { ensureProgress, updatePlanItem } from "./plan"
 import { createPlanFromInterview } from "./interview"
 import { recordCommand } from "./recorder"
-import { browserSurface } from "./browser"
 import { cancelTask, completeTask, failTask, resumeTask, sendTask, spawnTask, taskOutput, TaskStore } from "./task"
 import { syncMemberByTask } from "./team/lifecycle"
 
@@ -215,36 +214,6 @@ export function registerTools(editor: ToolEditorLike, deps: ToolDeps): void {
       return { output: summary(record), content: JSON.stringify(summary(record)) }
     },
   })
-
-  const browserTool = (name: string) => ({
-    name,
-    options: { codemode: false },
-    description: "QA-only headless browser surface: navigate a local/data URL, read the rendered title/text, and optionally save a screenshot.",
-    input: Schema.Struct({
-      url: Schema.String,
-      selector: Schema.optional(Schema.String),
-      screenshot: Schema.optional(Schema.Boolean),
-    }),
-    output: Schema.Unknown,
-    execute: async (
-      input: { url: string; selector?: string; screenshot?: boolean },
-      context: any,
-    ) => {
-      const session = await getSession(deps.ctx, context.sessionID)
-      if (session.agent !== "qa")
-        fail("E_PERMISSION_DENIED", "browser is limited to the qa reviewer role")
-      const output = await browserSurface(deps.layout, input)
-      deps.log.debug("browser.qa", {
-        sessionID: context.sessionID,
-        url: output.url,
-        selector: input.selector,
-        screenshotPath: output.screenshotPath,
-      })
-      return { output, content: JSON.stringify(output) }
-    },
-  })
-  editor.add(browserTool("browser"))
-  editor.add(browserTool("qa_browser"))
 
   editor.add({
     name: "command_record",
