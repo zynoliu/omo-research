@@ -82,7 +82,7 @@ export async function recordCommand(deps: RecorderDeps, input: RecordCommandInpu
     root,
     ...(worktree ? { worktree } : {}),
     workdir: cwd,
-    profile: "verify",
+    profile: "write",
     ...(policy ? { verificationCommands: policy } : {}),
   })
   if (!decision.ok) fail("E_EVIDENCE_MISSING", `command is not recordable: ${decision.reason}`)

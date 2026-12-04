@@ -81,7 +81,7 @@ function setup() {
 }
 
 describe("plan -> execute command flow", () => {
-  test("/plan uses explore-first + on-demand interview and points to /execute without /approve", async () => {
+  test("/plan keeps user request visible via prompt and puts workflow in PLAN_INSTRUCTION without /approve", async () => {
     const state = setup()
     await state.definitions.get("plan").execute({
       sessionID: "ses_main",
@@ -89,17 +89,16 @@ describe("plan -> execute command flow", () => {
       delivery: "steer",
     })
     expect((state.session().metadata as { omo?: { mode?: string } }).omo?.mode).toBe("plan")
-    expect(state.synthetics[0]).toContain("Explore first")
-    expect(state.synthetics[0]).toContain("Interview on demand")
-    expect(state.synthetics[0]).toContain("/execute")
-    expect(state.synthetics[0]).toContain("orthogonal review")
-    expect(state.synthetics[0]).toContain("hyperplan")
-    expect(state.synthetics[0]).not.toContain("/approve")
-    expect(state.synthetics[0]).not.toContain("plan_interview")
+    expect(state.synthetics).toHaveLength(0)
+    expect(state.prompts[0]).toBe("Plan request: Add rate limiting")
+    expect(PLAN_INSTRUCTION).toContain("Explore first")
+    expect(PLAN_INSTRUCTION).toContain("Interview on demand")
     expect(PLAN_INSTRUCTION).toContain("/execute")
     expect(PLAN_INSTRUCTION).toContain("Lightweight orthogonal review")
     expect(PLAN_INSTRUCTION).toContain("Full adversarial hyperplan review")
+    expect(PLAN_INSTRUCTION).toContain("review_round_limit = 5")
     expect(PLAN_INSTRUCTION).not.toContain("/approve")
+    expect(PLAN_INSTRUCTION).not.toContain("plan_interview")
   })
 
   test("/execute directly approves the newest plan and starts execution without requiring /approve", async () => {
@@ -119,7 +118,7 @@ describe("plan -> execute command flow", () => {
     expect(assertExecuteApproved(state.layout, plan).planHash).toBe(plan.hash)
     expect((state.session().metadata as { omo?: { mode?: string; planID?: string } }).omo?.mode).toBe("execute")
     expect((state.session().metadata as { omo?: { planID?: string } }).omo?.planID).toBe("plan_sample")
-    expect(state.prompts[0]).toContain("Boulder continuation 0 for plan plan_sample.")
+    expect(state.prompts[0]).toContain("Boulder continuation 0 for plan plan_sample")
   })
 
   test("/plan with a new request does not pin an old plan in .omo/plans, so /execute picks the newly written plan", async () => {
@@ -147,6 +146,6 @@ describe("plan -> execute command flow", () => {
       delivery: "steer",
     })
     expect((state.session().metadata as { omo?: { planID?: string } }).omo?.planID).toBe("plan_snake_new")
-    expect(state.prompts[0]).toContain("Boulder continuation 0 for plan plan_snake_new.")
+    expect(state.prompts[1]).toContain("Boulder continuation 0 for plan plan_snake_new")
   })
 })

@@ -440,8 +440,6 @@ function envOverrides(env: Record<string, string | undefined>): Record<string, u
 function validate(config: PluginConfig, directory: string): void {
   if (!Array.isArray(config.limits.verificationCommands))
     fail("E_CONFIG_INVALID", "limits.verificationCommands must be an array")
-  if (config.limits.verificationCommands.length === 0)
-    fail("E_CONFIG", "limits.verificationCommands must contain at least one command in Phase 1")
   for (const [index, command] of config.limits.verificationCommands.entries()) {
     const argv = (command as { argv?: unknown } | undefined)?.argv
     if (!Array.isArray(argv) || argv.length === 0 || argv.some((part) => typeof part !== "string"))

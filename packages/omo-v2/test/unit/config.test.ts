@@ -51,22 +51,17 @@ describe("config loading", () => {
     expect(loaded.sources).toEqual(["defaults", "global", "project", "options", "env"])
   })
 
-  test("empty verificationCommands is E_CONFIG", () => {
+  test("empty verificationCommands is allowed", () => {
     const directory = project()
     const env = { OMO_V2_CONFIG_GLOBAL: join(directory, "missing.jsonc") }
-    const code = (run: () => unknown) => {
-      try {
-        run()
-        return "none"
-      } catch (error) {
-        return errorCode(error)
-      }
-    }
-    expect(code(() => loadConfig({ directory, env }))).toBe("E_CONFIG")
-    expect(code(() => loadConfig({ directory, env: { ...env, OMO_V2_VERIFICATION_COMMANDS: "[]" } }))).toBe("E_CONFIG")
+    expect(loadConfig({ directory, env }).config.limits.verificationCommands).toEqual([])
     expect(
-      code(() => loadConfig({ directory, env, options: { limits: { verificationCommands: [] } } })),
-    ).toBe("E_CONFIG")
+      loadConfig({ directory, env: { ...env, OMO_V2_VERIFICATION_COMMANDS: "[]" } }).config.limits.verificationCommands,
+    ).toEqual([])
+    expect(
+      loadConfig({ directory, env, options: { limits: { verificationCommands: [] } } }).config.limits
+        .verificationCommands,
+    ).toEqual([])
   })
 
   test("malformed verificationCommands entries are E_CONFIG_INVALID", () => {

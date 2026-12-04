@@ -174,6 +174,10 @@ export default Plugin.define({
           const target = realOrResolved(layout.project, raw)
           if (isControlPath(layout, target))
             throw new Error(`E_PERMISSION_DENIED: control plane is plugin-only: ${raw}`)
+          if (mode === "plan" && !within(layout.plans, target))
+            throw new Error(
+              `E_PLAN_MODE_READONLY: plan mode is read-only (only ${layout.plans}/*.md is writable, cannot ${event.tool} ${raw}). Do NOT write business files or paste code snippets for the user to copy; tell the user to run /execute to implement or /cancel to exit plan mode.`,
+            )
           const quick = meta.quickID ? assertQuickScope(readQuickRecord(layout, meta.quickID)) : undefined
           const scope = meta.quickFiles ?? quick?.files
           if (scope) {

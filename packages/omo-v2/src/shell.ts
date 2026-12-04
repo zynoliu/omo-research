@@ -30,9 +30,29 @@ const READ_ONLY_COMMANDS = new Set([
   "stat",
   "file",
   "sed",
+  "which",
 ])
 
-const WRITE_COMMANDS = new Set([...READ_ONLY_COMMANDS, "bun", "mkdir", "touch", "true", "printf", "echo"])
+const WRITE_COMMANDS = new Set([
+  ...READ_ONLY_COMMANDS,
+  "bun",
+  "npm",
+  "pnpm",
+  "yarn",
+  "npx",
+  "tsc",
+  "vitest",
+  "jest",
+  "pytest",
+  "make",
+  "cargo",
+  "go",
+  "mkdir",
+  "touch",
+  "true",
+  "printf",
+  "echo",
+])
 
 const DENY_COMMANDS = new Set([
   "rm",
@@ -48,9 +68,6 @@ const DENY_COMMANDS = new Set([
   "rsync",
   "tar",
   "unzip",
-  "npm",
-  "pnpm",
-  "yarn",
   "node",
   "python",
   "python3",
@@ -63,9 +80,6 @@ const DENY_COMMANDS = new Set([
   "docker",
   "kubectl",
   "terraform",
-  "make",
-  "cargo",
-  "go",
   "xargs",
   "env",
   "nice",

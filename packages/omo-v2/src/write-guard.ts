@@ -144,7 +144,7 @@ export async function guardWriteScopeTool(
 }
 
 export function shellProfile(agent: string | undefined, mode: string): "read-only" | "verify" | "write" {
-  if (agent === "main" || agent === undefined) return mode === "execute" ? "verify" : "read-only"
+  if (agent === "main" || agent === undefined) return mode === "plan" || mode === "review" ? "read-only" : "write"
   if (agent === "docs") return "verify"
   if (agent === "executor" || agent === "general") return "write"
   return "read-only"
@@ -161,9 +161,9 @@ export function resolveShellScope(input: {
   mode: string
   scope?: WriteScopeRecord
 }): ShellScope {
-  if (input.scope) return { root: input.scope.worktree, worktree: input.scope.worktree, profile: "verify" }
+  if (input.scope) return { root: input.scope.worktree, worktree: input.scope.worktree, profile: "write" }
   if (input.meta.writeScopeID && input.meta.writeScopeWorktree)
-    return { root: input.meta.writeScopeWorktree, worktree: input.meta.writeScopeWorktree, profile: "verify" }
+    return { root: input.meta.writeScopeWorktree, worktree: input.meta.writeScopeWorktree, profile: "write" }
   if (input.meta.readOnly)
     return { root: input.directory, worktree: input.directory, profile: "read-only" }
   return { root: input.directory, worktree: input.directory, profile: shellProfile(input.agent, input.mode) }

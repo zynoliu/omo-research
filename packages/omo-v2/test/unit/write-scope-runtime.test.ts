@@ -330,7 +330,7 @@ describe("write scope runtime layers", () => {
       { writeScopeID: scope.id, writeScopeWorktree: worktree },
       { directory: project, agent: "executor", mode: "subagent" },
     )
-    expect(shellScope).toEqual({ root: worktree, worktree, profile: "verify" })
+    expect(shellScope).toEqual({ root: worktree, worktree, profile: "write" })
     const shell = (command: string, workdir?: string) =>
       guardShell({
         command,
@@ -344,11 +344,16 @@ describe("write scope runtime layers", () => {
     expect(shell("cat /etc/passwd")).toMatchObject({ ok: false, code: "E_SHELL_POLICY" })
     expect(shell("cat tracked.txt", "../project")).toMatchObject({ ok: false, code: "E_SHELL_POLICY" })
     expect(shell("bun test")).toEqual({ ok: true })
-    expect(shell("bun run build")).toMatchObject({ ok: false, code: "E_SHELL_POLICY" })
-    expect(shell("bun x left-pad")).toMatchObject({ ok: false, code: "E_SHELL_POLICY" })
-    expect(shell("bun test extra")).toMatchObject({ ok: false, code: "E_SHELL_POLICY" })
-    expect(shell("mkdir inside")).toMatchObject({ ok: false, code: "E_SHELL_POLICY" })
+    expect(shell("bun run build")).toEqual({ ok: true })
+    expect(shell("bun x left-pad")).toEqual({ ok: true })
+    expect(shell("bun test extra")).toEqual({ ok: true })
+    expect(shell("mkdir inside")).toEqual({ ok: true })
     expect(resolveShellScope({ meta: {}, directory: project, agent: "main", mode: "main" })).toEqual({
+      root: project,
+      worktree: project,
+      profile: "write",
+    })
+    expect(resolveShellScope({ meta: {}, directory: project, agent: "main", mode: "plan" })).toEqual({
       root: project,
       worktree: project,
       profile: "read-only",
